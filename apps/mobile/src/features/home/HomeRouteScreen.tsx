@@ -8,7 +8,6 @@ import { Platform } from "react-native";
 import { useGT, useMessages } from "gt-react-native";
 
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 
 import { useProjects } from "../../state/entities";
 import { steadyNavigationThreadShellsAtom } from "../../state/threads";
@@ -29,8 +28,9 @@ import {
 } from "./home-route-visibility";
 import {
   buildHomeProjectScopes,
+  homeProjectFilterOptions,
   resolveHomeProjectFilterScope,
-  sortHomeProjectScopes,
+  sameHomeProjectFilterOptions,
 } from "./homeThreadList";
 import { usePendingTaskListActions } from "./usePendingTaskListActions";
 import { useThreadListActions } from "./useThreadListActions";
@@ -134,21 +134,18 @@ export function HomeRouteScreen() {
       ),
     [listOptions.projectGroupingMode, projects, selectedEnvironmentId, m],
   );
-  const projectFilterOptions = useMemo(
-    () =>
-      pickableProjectGroups(
-        sortHomeProjectScopes({
-          scopes: projectScopes,
-          threads,
-          pendingTasks: [],
-          projectSortOrder: "updated_at",
-        }),
-      ).map((scope) => ({
-        key: scope.key,
-        label: scope.title,
-      })),
+  const latestProjectFilterOptions = useMemo(
+    () => homeProjectFilterOptions(projectScopes, threads),
     [projectScopes, threads],
   );
+  // Every streamed thread update re-sorts the projects, which rarely reorders them. Keeping the
+  // list's identity spares the native filter menus a new set of actions on each update.
+  const [projectFilterOptions, setProjectFilterOptions] = useState(latestProjectFilterOptions);
+  if (
+    projectFilterOptions !== latestProjectFilterOptions &&
+    !sameHomeProjectFilterOptions(projectFilterOptions, latestProjectFilterOptions)
+  )
+    setProjectFilterOptions(latestProjectFilterOptions);
   const selectedProjectKey =
     resolveHomeProjectFilterScope(projectScopes, projects, listOptions)?.key ?? null;
 
@@ -227,6 +224,7 @@ export function HomeRouteScreen() {
           onStartNewTask={startNewTask}
           pendingTasks={pendingTasks}
           projectGroupingMode={listOptions.projectGroupingMode}
+          projectFilterOptions={projectFilterOptions}
           projects={projects}
           projectSortOrder={listOptions.projectSortOrder}
           savedConnectionsById={savedConnectionsById}

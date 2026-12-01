@@ -17,7 +17,7 @@ import {
 } from "../../../native/v5-workspace-context";
 import { useHardwareKeyboardCommand } from "../../keyboard/hardwareKeyboardCommands";
 import { useAdaptiveWorkspaceLayout, useWorkspacePaneState } from "../AdaptiveWorkspaceLayout";
-import { useWorkspaceTabs } from "./WorkspaceTabsContext";
+import { useWorkspaceTabControls, useWorkspaceTabsSelector } from "./WorkspaceTabsContext";
 import { shouldRestoreNativeSearch } from "./workspace-tabs-state";
 import { useFloatingWorkspaceTabs, useSidebarWorkspaceTabs } from "./useSystemWorkspaceTabBar";
 import { WorkspaceTabToolbarButtons } from "./WorkspaceSectionToolbar";
@@ -36,7 +36,7 @@ export function WorkspaceToolbar(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
-  const workspace = useWorkspaceTabs()!;
+  const workspace = useWorkspaceTabControls()!;
   const activeNewTask = useActiveNewTask();
   const deviceType = useDeviceType();
   const sidebarTabs = useSidebarWorkspaceTabs();
@@ -54,8 +54,10 @@ export function WorkspaceToolbar(props: {
   const searchRef = useRef<SearchBarCommands>(null);
   const settingsMenu = useSettingsEnvironmentMenu();
   // The Settings list takes the selected tab's place, so search follows it.
-  const selectedTab = workspace.settingsOpen ? "settings" : workspace.state.selectedTab;
-  const tab = workspace.state.tabs[selectedTab];
+  const shownTab = useWorkspaceTabsSelector((state) => state.selectedTab)!;
+  const selectedTab = workspace.settingsOpen ? "settings" : shownTab;
+  // Only this tab's search state, so another tab's keystrokes leave this toolbar alone.
+  const tab = useWorkspaceTabsSelector((state) => state.tabs[selectedTab])!;
   const searchLabel = m(
     SEARCH_LABELS[selectedTab === "usage" || selectedTab === "workflows" ? "threads" : selectedTab],
   );

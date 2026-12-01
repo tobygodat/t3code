@@ -9,7 +9,7 @@ import {
   useNavigationTabOrder,
   useHiddenNavigationTabs,
 } from "./navigation-tabs";
-import { useWorkspaceTabs } from "./WorkspaceTabsContext";
+import { useWorkspaceTabControls, useWorkspaceTabsSelector } from "./WorkspaceTabsContext";
 import { useSelectWorkspaceTab } from "./useSelectWorkspaceTab";
 import { useCompactWorkspaceTabs, useSidebarWorkspaceTabs } from "./useSystemWorkspaceTabBar";
 
@@ -21,14 +21,10 @@ export function WorkspaceTabToolbarButtons() {
   const m = useMessages();
   const order = useNavigationTabOrder();
   const hidden = useHiddenNavigationTabs();
-  const workspace = useWorkspaceTabs()!;
+  const settingsOpen = useWorkspaceTabControls()!.settingsOpen;
+  const selectedTab = useWorkspaceTabsSelector((state) => state.selectedTab)!;
   const selectTab = useSelectWorkspaceTab();
-  const selected = selectedNavigationTab(
-    order,
-    workspace.state.selectedTab,
-    workspace.settingsOpen,
-    hidden,
-  );
+  const selected = selectedNavigationTab(order, selectedTab, settingsOpen, hidden);
   const selectedTint = useControlTheme().colors["--color-primary"];
   return (
     <>
