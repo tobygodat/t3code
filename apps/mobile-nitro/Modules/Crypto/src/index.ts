@@ -1,1 +1,1 @@
-export { Crypto } from "./Crypto.nitro";
+export { Crypto, type DigestAlgorithm } from "./Crypto.nitro";

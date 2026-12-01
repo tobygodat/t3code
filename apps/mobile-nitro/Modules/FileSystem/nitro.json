@@ -1,0 +1,12 @@
+{
+  "environment": "bare",
+  "cxxNamespace": ["app", "filesystem"],
+  "apple": {
+    "moduleName": "FileSystem"
+  },
+  "android": {
+    "namespace": ["app", "filesystem"],
+    "cxxLibName": "FileSystem"
+  },
+  "ignorePaths": ["**/node_modules", "**/.build", "**/.swiftpm"]
+}

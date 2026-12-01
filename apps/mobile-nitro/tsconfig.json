@@ -1,12 +1,41 @@
 {
   "extends": ["nitro-ui-cli/tsconfig.json", "../../tsconfig.effect.json"],
   "compilerOptions": {
+    // Shared apps/mobile sources are written against Expo's base config.
+    "lib": ["DOM", "ESNext"],
+    "types": ["node"],
+    "customConditions": ["react-native"],
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        // Matches apps/mobile: the native runtime has no Effect platform layer.
+        "diagnosticSeverity": {
+          "globalDate": "off",
+          "globalConsole": "off",
+          "globalRandom": "off",
+          "globalTimers": "off",
+          "globalFetch": "off"
+        }
+      }
+    ],
     "allowImportingTsExtensions": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
     // The bundler applies these to every module, so shared apps/mobile sources get NitroUI implementations.
     "paths": {
-      "expo-crypto": ["./src/platform/expo-crypto.ts"]
+      "expo": ["./src/platform/expo.ts"],
+      "expo-constants": ["./src/platform/expo-constants.ts"],
+      "expo-crypto": ["./src/platform/expo-crypto.ts"],
+      "expo-device": ["./src/platform/expo-device.ts"],
+      "expo-document-picker": ["./src/platform/expo-document-picker.ts"],
+      "expo-file-system": ["./src/platform/expo-file-system.ts"],
+      "expo-image": ["./src/platform/expo-image.ts"],
+      "expo-image-manipulator": ["./src/platform/expo-image-manipulator.ts"],
+      "expo-image-picker": ["./src/platform/expo-image-picker.ts"],
+      "expo-network": ["./src/platform/expo-network.ts"],
+      "expo-secure-store": ["./src/platform/expo-secure-store.ts"],
+      "expo-sqlite": ["./src/platform/expo-sqlite.ts"],
+      "react-native": ["./src/platform/react-native.ts"]
     }
   },
   "include": ["src"]

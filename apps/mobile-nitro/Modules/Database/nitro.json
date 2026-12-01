@@ -1,0 +1,12 @@
+{
+  "environment": "bare",
+  "cxxNamespace": ["app", "database"],
+  "apple": {
+    "moduleName": "Database"
+  },
+  "android": {
+    "namespace": ["app", "database"],
+    "cxxLibName": "Database"
+  },
+  "ignorePaths": ["**/node_modules", "**/.build", "**/.swiftpm"]
+}
