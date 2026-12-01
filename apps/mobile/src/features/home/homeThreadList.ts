@@ -23,6 +23,7 @@ import * as Order from "effect/Order";
 import { m, type MessageResolver } from "../../i18n/messages";
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
+import type { HomeListFilterMenuProject } from "./home-list-filter-menu";
 
 export type HomeProjectSortOrder = Exclude<SidebarProjectSortOrder, "manual">;
 
@@ -174,5 +175,27 @@ export function sortHomeProjectScopes(input: {
         key: scope.key,
       }),
     ),
+  );
+}
+
+/** The project filter's choices, most recently active first. */
+export function homeProjectFilterOptions(
+  scopes: ReadonlyArray<HomeProjectScope>,
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+): ReadonlyArray<HomeListFilterMenuProject> {
+  return pickableProjectGroups(
+    sortHomeProjectScopes({ scopes, threads, pendingTasks: [], projectSortOrder: "updated_at" }),
+  ).map((scope) => ({ key: scope.key, label: scope.title }));
+}
+
+export function sameHomeProjectFilterOptions(
+  left: ReadonlyArray<HomeListFilterMenuProject>,
+  right: ReadonlyArray<HomeListFilterMenuProject>,
+): boolean {
+  return (
+    left.length === right.length &&
+    left.every(
+      (option, index) => option.key === right[index]!.key && option.label === right[index]!.label,
+    )
   );
 }

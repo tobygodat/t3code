@@ -35,7 +35,7 @@ import {
   WorkspaceTabsContext,
   WorkspaceTabsProvider,
   useWorkspaceTabControls,
-  useWorkspaceTabs,
+  useWorkspaceTabsSelector,
 } from "./WorkspaceTabsContext";
 import { WorkspaceToolbar } from "./WorkspaceToolbar";
 import {
@@ -59,20 +59,21 @@ function WorkspaceRootTitle(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
-  const { state, settingsOpen } = useWorkspaceTabs()!;
+  const { settingsOpen } = useWorkspaceTabControls()!;
+  const selectedTab = useWorkspaceTabsSelector((state) => state.selectedTab)!;
   const maxWidth = Math.max(0, props.columnWidth - (use(HeaderItemsWidthContext) ?? 160));
   const enabled = useEnabledNavigationTabs();
   const tabTitle = settingsOpen
     ? gt("Settings")
     : enabled.length
-      ? m(TAB_TITLES[state.selectedTab])
+      ? m(TAB_TITLES[selectedTab])
       : gt("Navigation", { $context: "screen title when every navigation tab is hidden" });
   return (
     <View style={{ width: maxWidth, minHeight: 32, justifyContent: "center" }}>
       <WorkspaceConnectionTitle
         brand={
-          !settingsOpen && isSharedSlotTab(state.selectedTab) ? (
-            <SharedSlotTitle tab={state.selectedTab} />
+          !settingsOpen && isSharedSlotTab(selectedTab) ? (
+            <SharedSlotTitle tab={selectedTab} />
           ) : (
             <CompactBrandTitle
               accessibilityLabel={gt("{product}, {title}", { product: "T3 Code", title: tabTitle })}
@@ -110,11 +111,15 @@ function WorkspaceRootContent() {
   const width = columnMetrics?.width ?? windowWidth;
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardState((keyboard) => keyboard.height);
-  const workspace = useWorkspaceTabs()!;
   const controls = useWorkspaceTabControls()!;
-  const { state } = workspace;
+  // Selected fields, not the whole tab state: retained tabs stay mounted, and another tab's
+  // search keystrokes would re-render each of them.
+  const selectedTab = useWorkspaceTabsSelector((state) => state.selectedTab)!;
   // Settings is a workspace tab too; its list takes the place of the selected tab's.
-  const settingsOpen = workspace.settingsOpen;
+  const settingsOpen = controls.settingsOpen;
+  const searchMode = useWorkspaceTabsSelector(
+    (state) => state.tabs[settingsOpen ? "settings" : state.selectedTab].searchMode,
+  )!;
   const headerOnly = use(NativeWorkspaceTabActivityContext)?.headerOnly === true;
   const renderHeaderTitle = () => (
     <WorkspaceRootTitle
@@ -122,9 +127,8 @@ function WorkspaceRootContent() {
       onOpenEnvironments={() => openSettings(navigation, "SettingsEnvironments")}
     />
   );
-  const tab = state.tabs[settingsOpen ? "settings" : state.selectedTab];
   const bottomClearance =
-    layout.variant === "medium" && !workspaceUsesColumns(state.selectedTab)
+    layout.variant === "medium" && !workspaceUsesColumns(selectedTab)
       ? workspaceDockBottomClearance({ bottomInset: insets.bottom, keyboardHeight })
       : isDuoDevice(deviceType)
         ? // The column's safe area holds the Duo's search toolbar, but not the sidebar's own tab bar.
@@ -132,7 +136,7 @@ function WorkspaceRootContent() {
         : compactTabs || deviceType === "pad"
           ? workspaceDockBottomClearance({ bottomInset: insets.bottom, keyboardHeight })
           : Math.max(insets.bottom, keyboardHeight) +
-            (systemTabBar || sidebarTabs || tab.searchMode !== "resting"
+            (systemTabBar || sidebarTabs || searchMode !== "resting"
               ? sidebarPicker
                 ? 80
                 : 16
@@ -143,18 +147,12 @@ function WorkspaceRootContent() {
     <WorkspaceTabsContext value={context}>
       <View className={sidebarPicker ? "flex-1 bg-drawer" : "flex-1 bg-screen"}>
         <NativeStackScreenOptions
-          optionsVersion={[
-            settingsOpen,
-            state.selectedTab,
-            width,
-            sidebarNavigation,
-            enabled.length,
-          ]}
+          optionsVersion={[settingsOpen, selectedTab, width, sidebarNavigation, enabled.length]}
           options={{
             title: settingsOpen
               ? gt("Settings")
               : enabled.length
-                ? m(TAB_TITLES[state.selectedTab])
+                ? m(TAB_TITLES[selectedTab])
                 : gt("Navigation", {
                     $context: "screen title when every navigation tab is hidden",
                   }),
@@ -171,32 +169,32 @@ function WorkspaceRootContent() {
             // Beside a detail column the tab bar names the tab and the detail header the page,
             // so the sidebar keeps the brand.
             headerTitle:
-              sidebarNavigation || (!settingsOpen && workspaceUsesColumns(state.selectedTab))
+              sidebarNavigation || (!settingsOpen && workspaceUsesColumns(selectedTab))
                 ? renderHeaderTitle
                 : undefined,
           }}
         />
         <SafeAreaInsetsContext value={compactTabs ? { ...insets, bottom: 0 } : insets}>
           {/* Usage draws its own header, and skips its body itself. */}
-          {headerOnly && (settingsOpen || state.selectedTab !== "usage") ? null : settingsOpen ? (
+          {headerOnly && (settingsOpen || selectedTab !== "usage") ? null : settingsOpen ? (
             <WorkspaceSettingsList />
           ) : enabled.length === 0 ? (
             <WorkspaceNoTabs />
-          ) : state.selectedTab === "threads" ? (
+          ) : selectedTab === "threads" ? (
             <HomeRouteScreen />
-          ) : state.selectedTab === "pullRequests" ? (
+          ) : selectedTab === "pullRequests" ? (
             <PullRequestsScreen />
-          ) : state.selectedTab === "issues" ? (
+          ) : selectedTab === "issues" ? (
             <IssuesScreen />
           ) : (
-            <WorkspaceExtraTab tab={state.selectedTab} />
+            <WorkspaceExtraTab tab={selectedTab} />
           )}
         </SafeAreaInsetsContext>
         {deviceType !== "pad" && deviceType !== "phone" && sidebarPicker ? (
           <WorkspaceTabDock placement="column" />
         ) : null}
         {enabled.length === 0 && !settingsOpen ? null : settingsOpen ||
-          workspaceUsesColumns(state.selectedTab) ? (
+          workspaceUsesColumns(selectedTab) ? (
           <WorkspaceToolbar sidebar={sidebarNavigation} onNewTask={startNewTask} />
         ) : (
           <WorkspaceSectionToolbar onNewTask={startNewTask} showCompose={false} />

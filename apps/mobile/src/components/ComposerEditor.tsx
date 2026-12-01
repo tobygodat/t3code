@@ -1,6 +1,6 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import * as Dialog from "./ui/Dialog";
-import { ComposerContextId } from "@t3tools/contracts";
+import { ComposerContextId, type OrchestrationMessageContext } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
@@ -60,6 +60,15 @@ export type ComposerEditorProps = NativeComposerEditorProps & {
   readonly onInertChipPress?: () => void;
 };
 
+function sameContextRecords(
+  a: OrchestrationMessageContext | undefined,
+  b: OrchestrationMessageContext | undefined,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.records.length !== b.records.length) return false;
+  return a.records.every((record, index) => record === b.records[index]);
+}
+
 export function ComposerEditor({
   draftKey,
   hidden,
@@ -87,7 +96,9 @@ export function ComposerEditor({
     );
     props.onChangeText(text);
     if (draftKey) {
-      setComposerDraftContext(draftKey, restored.context);
+      // Writing an unchanged context would publish a new draft, and rerender every reader, per keystroke.
+      if (!sameContextRecords(restored.context, getComposerDraftSnapshot(draftKey).context))
+        setComposerDraftContext(draftKey, restored.context);
       appendComposerDraftAttachments(draftKey, restored.attachments, { restore: true });
     }
   };

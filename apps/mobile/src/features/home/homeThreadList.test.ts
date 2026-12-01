@@ -5,7 +5,12 @@ import type {
 import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildHomeProjectScopes, findHomeProjectScope } from "./homeThreadList";
+import {
+  buildHomeProjectScopes,
+  findHomeProjectScope,
+  homeProjectFilterOptions,
+  sameHomeProjectFilterOptions,
+} from "./homeThreadList";
 import { makeThreadShellFixture } from "../../test-fixtures";
 import { buildThreadListV2Items } from "../threads/threadListV2";
 
@@ -221,5 +226,52 @@ describe("home project scopes", () => {
     expect(findHomeProjectScope(scopes, "environment-local:project-target")).toBe(targetScope);
     expect(findHomeProjectScope(scopes, "environment-local:missing")).toBeNull();
     expect(findHomeProjectScope(scopes, null)).toBeNull();
+  });
+});
+
+describe("home project filter options", () => {
+  const environmentId = EnvironmentId.make("local");
+  const projects = [
+    makeProject({ environmentId, id: ProjectId.make("alpha"), title: "Alpha" }),
+    makeProject({ environmentId, id: ProjectId.make("beta"), title: "Beta" }),
+  ];
+  const scopes = buildHomeProjectScopes({
+    projects,
+    environmentId: null,
+    projectGroupingMode: "separate",
+  });
+  const threadIn = (projectId: string, updatedAt: string) =>
+    makeThread({
+      environmentId,
+      projectId: ProjectId.make(projectId),
+      id: ThreadId.make(`thread-${projectId}`),
+      title: projectId,
+      updatedAt,
+    });
+
+  it("reads as unchanged when a thread update leaves the project order alone", () => {
+    const before = homeProjectFilterOptions(scopes, [
+      threadIn("alpha", "2026-06-02T00:00:00.000Z"),
+      threadIn("beta", "2026-06-01T00:00:00.000Z"),
+    ]);
+    const streamed = homeProjectFilterOptions(scopes, [
+      threadIn("alpha", "2026-06-03T00:00:00.000Z"),
+      threadIn("beta", "2026-06-01T00:00:00.000Z"),
+    ]);
+    expect(streamed).not.toBe(before);
+    expect(sameHomeProjectFilterOptions(before, streamed)).toBe(true);
+  });
+
+  it("reads as changed when activity reorders the projects", () => {
+    const before = homeProjectFilterOptions(scopes, [
+      threadIn("alpha", "2026-06-02T00:00:00.000Z"),
+      threadIn("beta", "2026-06-01T00:00:00.000Z"),
+    ]);
+    const reordered = homeProjectFilterOptions(scopes, [
+      threadIn("alpha", "2026-06-02T00:00:00.000Z"),
+      threadIn("beta", "2026-06-03T00:00:00.000Z"),
+    ]);
+    expect(reordered.map((option) => option.label)).toEqual(["Beta", "Alpha"]);
+    expect(sameHomeProjectFilterOptions(before, reordered)).toBe(false);
   });
 });

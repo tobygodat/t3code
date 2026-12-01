@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { I18nManager, Platform, type ViewStyle } from "react-native";
 import Animated, {
   FadeIn,
@@ -45,9 +45,16 @@ const EXPANDED_EDITOR_INSET = 14;
 const EXPANDED_EDITOR_BOTTOM = 52;
 
 export function useCompactComposerEditor(text: ScaledTextRole, value: string, animate: boolean) {
-  const [contentSize, setContentSize] = useState({ width: 0, height: 0 });
-  const [compactWidth, setCompactWidth] = useState(0);
-  const contentHeight = contentSize.height;
+  const [contentHeight, setContentHeight] = useState(0);
+  // A one-line draft reports a new width on every keystroke; only crossing the compact slot
+  // changes the layout, so the widths live in refs and render state holds the comparison.
+  const [overflowsCompactSlot, setOverflowsCompactSlot] = useState(false);
+  const contentWidthRef = useRef(0);
+  const compactWidthRef = useRef(0);
+  const measureCompactOverflow = () =>
+    setOverflowsCompactSlot(
+      compactWidthRef.current > 0 && contentWidthRef.current > compactWidthRef.current,
+    );
   const rowWidth = useSharedValue(0);
   const editorX = useSharedValue(0);
   const editorWidth = useSharedValue(0);
@@ -61,9 +68,7 @@ export function useCompactComposerEditor(text: ScaledTextRole, value: string, an
   // A line that fits the expanded editor may still overflow its compact slot.
   // Compare its measured width too so widening cannot trigger a collapse loop.
   const isExpanded =
-    value.length > 0 &&
-    (contentHeight > text.lineHeight * 1.5 ||
-      (compactWidth > 0 && contentSize.width > compactWidth));
+    value.length > 0 && (contentHeight > text.lineHeight * 1.5 || overflowsCompactSlot);
   const compactRowHeight = Math.max(44, minimum);
   const compactBottom = (compactRowHeight - minimum) / 2;
   const isRTL = I18nManager.isRTL;
@@ -124,7 +129,8 @@ export function useCompactComposerEditor(text: ScaledTextRole, value: string, an
       if (!isExpanded) {
         editorX.set(event.nativeEvent.layout.x);
         editorWidth.set(event.nativeEvent.layout.width);
-        setCompactWidth(Math.max(0, event.nativeEvent.layout.width - 8));
+        compactWidthRef.current = Math.max(0, event.nativeEvent.layout.width - 8);
+        measureCompactOverflow();
       }
     },
     editorProps: {
@@ -132,7 +138,9 @@ export function useCompactComposerEditor(text: ScaledTextRole, value: string, an
       scrollEnabled: Platform.OS === "android" || contentHeight >= text.lineHeight * 4,
       contentInsetVertical: inset,
       onContentSizeChange: (size: { width: number; height: number }) => {
-        setContentSize(size);
+        contentWidthRef.current = size.width;
+        setContentHeight(size.height);
+        measureCompactOverflow();
       },
       style: { flex: 1 },
     },
