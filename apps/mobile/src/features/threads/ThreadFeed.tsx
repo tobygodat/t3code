@@ -435,6 +435,8 @@ export interface ThreadFeedProps {
   readonly skills?: ReadonlyArray<SelectableMarkdownSkill>;
   readonly onUseArtifactTemplate?: (template: CodexArtifactTemplate) => void;
   readonly onCiteAssistantText?: (citation: AssistantCitation) => void;
+  readonly canImplementPlan?: boolean | undefined;
+  readonly onImplementPlan?: ((markdown: string) => Promise<unknown>) | undefined;
 }
 
 const USER_MESSAGE_COPY_MENU_ACTIONS = [
@@ -2077,6 +2079,8 @@ function renderFeedEntry(
     readonly workflowOpening: WorkflowOpening | null;
     readonly userMessageGrouping: GroupedThreadFeedRow["userMessageGrouping"];
     readonly m: ReturnType<typeof useMessages>;
+    readonly canImplementPlan?: boolean | undefined;
+    readonly onImplementPlan?: ((markdown: string) => Promise<unknown>) | undefined;
   },
 ) {
   const entry = info.item;
@@ -2820,6 +2824,8 @@ function renderFeedEntry(
       continuesWorkLog={entry.continuesWorkLog}
       environmentId={props.environmentId}
       workspaceRoot={props.workspaceRoot}
+      canImplementPlan={props.canImplementPlan}
+      onImplementPlan={props.onImplementPlan}
       anchorKey={entry.id}
       copiedRowId={props.copiedRowId}
       expandedRows={props.expandedWorkRows}
@@ -4366,6 +4372,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             onEditPendingMessage: props.onEditPendingMessage,
             onUseArtifactTemplate: props.onUseArtifactTemplate,
             onCiteAssistantText: props.onCiteAssistantText,
+            canImplementPlan: props.canImplementPlan,
+            onImplementPlan: props.onImplementPlan,
             threadId: props.threadId,
             copiedRowId,
             expandedWorkRows,
@@ -4490,7 +4498,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             drawDistance={500}
             {...(retainedMediaRowId ? { alwaysRender: { keys: [retainedMediaRowId] } } : {})}
             keyboardShouldPersistTaps="always"
-            keyboardDismissMode="none"
+            keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
             // Android scrolls a tapped selectable message into view when it takes focus, which reads
             // as a user scroll and drops end following before the keyboard closes.
             scrollsChildToFocus={false}

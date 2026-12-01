@@ -708,7 +708,7 @@ export function HomeScreen(props: HomeScreenProps) {
     );
   }
 
-  const listHeader = Platform.OS === "ios" ? undefined : <HomeTopContentSpacer />;
+  const listHeader = Platform.OS === "ios" ? <View className="h-2" /> : <HomeTopContentSpacer />;
 
   const v2ListHeader = (
     <>

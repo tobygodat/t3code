@@ -259,14 +259,16 @@ function VoiceActionButton(props: {
   readonly loading?: boolean;
   readonly onPress: () => void;
   readonly variant?: "plain" | "primary";
+  readonly compactPlain?: boolean;
+  readonly mutedIcon?: boolean;
 }) {
   const { scale } = useAndroidControlSizing();
   const variant = props.variant ?? "plain";
   const loading = props.loading === true;
   const large = props.size === "large";
-  const circleSize = Math.round((large ? 44 : 30) * scale);
+  const circleSize = Math.round((large ? 42 : 34) * scale);
   const iconSize = Math.round(
-    (variant === "primary" ? (large ? 20 : 16) : large ? 24 : 20) * scale,
+    (variant === "primary" ? (large ? 20 : 16) : large ? 22 : 19) * scale,
   );
   const primaryStyle = useAnimatedStyle(() => ({
     opacity: withTiming(loading ? 0 : 1, DICTATION_TIMING),
@@ -277,26 +279,29 @@ function VoiceActionButton(props: {
       accessibilityLabel={props.accessibilityLabel}
       accessibilityRole="button"
       accessibilityState={{ busy: props.loading, disabled: props.disabled }}
-      className="size-[44px] shrink-0 items-center justify-center active:opacity-70"
+      className={cn(
+        "h-[44px] shrink-0 items-center justify-center active:scale-95 active:opacity-75",
+        variant === "plain" && props.compactPlain ? "w-[36px]" : "w-[44px]",
+      )}
       disabled={props.disabled}
       onPress={props.onPress}
       style={{
         opacity: props.disabled && !props.loading ? 0.4 : 1,
         // Matches ComposerActionButton so the circle stays concentric with the large composer corner.
         // An undefined width would still override the class's 44px width.
-        ...(variant === "primary" && large ? { width: 62 } : null),
+        ...(variant === "primary" && large ? { width: 54 } : null),
       }}
     >
       <View
         className={cn(
           "items-center justify-center",
-          variant === "primary" ? "rounded-full bg-subtle" : "size-[44px]",
+          variant === "primary" ? "rounded-full bg-subtle" : "size-full",
         )}
         style={variant === "primary" ? { width: circleSize, height: circleSize } : undefined}
       >
         {variant === "primary" ? (
           <Animated.View
-            className="absolute inset-0 rounded-full bg-primary"
+            className="absolute inset-0 rounded-full bg-prominent-action"
             style={primaryStyle}
           />
         ) : null}
@@ -309,7 +314,11 @@ function VoiceActionButton(props: {
               size={iconSize}
               weight={variant === "primary" ? "semibold" : "regular"}
               tintColorClassName={
-                variant === "primary" ? "accent-primary-foreground" : "accent-icon"
+                variant === "primary"
+                  ? "accent-prominent-action-foreground"
+                  : props.mutedIcon
+                    ? "accent-icon-muted"
+                    : "accent-icon"
               }
               type="monochrome"
             />
@@ -440,6 +449,7 @@ export function ComposerDictationPrimaryAction(props: {
 
 export function ComposerDictationStartAction(props: {
   readonly size?: "regular" | "large";
+  readonly prominent?: boolean;
   readonly state: VoiceInputState;
   readonly isAvailable: boolean;
   readonly disabled?: boolean;
@@ -454,7 +464,10 @@ export function ComposerDictationStartAction(props: {
       size={props.size}
       accessibilityLabel={openSettings ? gt("Open microphone settings") : gt("Start dictation")}
       disabled={props.disabled}
-      icon="mic"
+      icon={props.prominent ? "waveform" : "mic"}
+      variant={props.prominent ? "primary" : "plain"}
+      compactPlain={!props.prominent}
+      mutedIcon={!props.prominent}
       onPress={
         openSettings
           ? () => {

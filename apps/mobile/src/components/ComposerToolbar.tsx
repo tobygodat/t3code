@@ -40,6 +40,8 @@ export function ComposerInlineControl(props: {
   readonly suffixWidth?: number;
   /** Show only the icon and chevron; the label still names the control for accessibility. */
   readonly iconOnly?: boolean;
+  /** Tighten sizing and padding inside the compact/expanded composer bar. */
+  readonly compact?: boolean;
   readonly maxWidth?: ViewStyle["maxWidth"];
   readonly onPress?: () => void;
   readonly selected?: boolean;
@@ -51,7 +53,9 @@ export function ComposerInlineControl(props: {
   const reducedMotion = useReducedMotion();
   // Keep the picker anchored to its parent while the editor changes height.
   const animatesLabel = props.iconOnly !== undefined;
-  const iconSize = props.size === "large" ? 20 : smallIconSize;
+  const isCompact = props.compact === true;
+  const isCompactIconOnly = isCompact && props.iconOnly === true;
+  const iconSize = props.size === "large" ? 20 : isCompact ? 15 : smallIconSize;
   return (
     <Animated.View
       style={{
@@ -66,10 +70,17 @@ export function ComposerInlineControl(props: {
         accessibilityState={
           props.static ? undefined : { disabled: props.disabled, selected: props.selected }
         }
-        className="h-[44px] flex-row items-center gap-2 rounded-xl px-2 active:bg-subtle"
+        className={cn(
+          "h-[44px] flex-row items-center rounded-full",
+          isCompactIconOnly
+            ? "w-[32px] justify-center active:opacity-55"
+            : isCompact
+              ? "gap-1.5 px-2 active:opacity-65"
+              : "gap-1.5 px-2 active:bg-subtle",
+        )}
         disabled={props.disabled || props.static}
         onPress={props.onPress}
-        style={{ opacity: props.disabled ? 0.45 : 1 }}
+        style={{ opacity: props.disabled ? 0.45 : isCompactIconOnly ? 0.65 : 1 }}
       >
         {props.renderIcon ? (
           <View
@@ -99,7 +110,11 @@ export function ComposerInlineControl(props: {
           >
             <Text
               className={cn(
-                props.size === "large" ? "text-base font-t3-medium" : "text-sm font-t3-medium",
+                props.size === "large"
+                  ? "text-base font-t3-medium"
+                  : isCompact
+                    ? "text-[13px] font-t3-medium"
+                    : "text-sm font-t3-medium",
                 props.tone === "warning"
                   ? "text-warning-foreground"
                   : props.emphasized || props.selected
@@ -124,9 +139,9 @@ export function ComposerInlineControl(props: {
         {props.showChevron === false ? null : (
           <SymbolView
             name={props.chevronDirection === "right" ? "chevron.right" : "chevron.down"}
-            size={Math.round((props.size === "large" ? 12 : 10) * scale)}
+            size={Math.round((props.size === "large" ? 12 : isCompact ? 8.5 : 9) * scale)}
             tintColorClassName={
-              props.emphasized || props.selected ? "accent-icon" : "accent-icon-muted"
+              props.emphasized || props.selected ? "accent-icon-muted" : "accent-icon-subtle"
             }
             type="monochrome"
           />
@@ -295,15 +310,15 @@ export function ComposerActionButton(props: {
   readonly onTouchStart?: PressableProps["onTouchStart"];
 }) {
   const { scale, smallIconSize } = useAndroidControlSizing();
-  const circleSize = Math.round((props.size === "large" ? 44 : 30) * scale);
+  const circleSize = Math.round((props.size === "large" ? 42 : 34) * scale);
   const fadeIcon = props.disabled === true && props.variant !== "danger";
   return (
     <Pressable
       accessibilityLabel={props.accessibilityLabel}
       accessibilityRole="button"
       accessibilityState={{ disabled: props.disabled }}
-      className="size-[44px] shrink-0 items-center justify-center active:opacity-70"
-      style={props.size === "large" ? { width: 62 } : undefined}
+      className="size-[44px] shrink-0 items-center justify-center active:scale-95 active:opacity-80"
+      style={props.size === "large" ? { width: 54 } : undefined}
       disabled={props.disabled}
       onPress={props.onPress}
       onLongPress={props.onLongPress}
@@ -316,14 +331,14 @@ export function ComposerActionButton(props: {
           props.variant === "danger"
             ? "bg-danger"
             : props.disabled
-              ? "bg-foreground/12"
-              : "bg-primary",
+              ? "bg-foreground/10"
+              : "bg-prominent-action",
         )}
       >
         {/* Fade the icon as one layer: a translucent tint, or opacity on a Tabler icon (which
             copies it onto every path), stacks where the SVG strokes overlap. */}
         <View
-          className={fadeIcon ? "opacity-38" : undefined}
+          className={fadeIcon ? "opacity-35" : undefined}
           needsOffscreenAlphaCompositing={fadeIcon}
         >
           <SymbolView
@@ -335,7 +350,7 @@ export function ComposerActionButton(props: {
                 ? "accent-danger-foreground"
                 : props.disabled
                   ? "accent-foreground"
-                  : "accent-primary-foreground"
+                  : "accent-prominent-action-foreground"
             }
             type="monochrome"
           />

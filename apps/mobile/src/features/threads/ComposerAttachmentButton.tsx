@@ -26,13 +26,13 @@ export function ComposerAttachmentButton(props: {
       accessibilityLabel={gt("Add attachment")}
       accessibilityRole="button"
       accessibilityState={{ disabled: props.disabled }}
-      className="size-[44px] shrink-0 items-center justify-center rounded-full active:opacity-70 disabled:opacity-50"
+      className="size-[44px] shrink-0 items-center justify-center rounded-full active:scale-95 active:opacity-70 disabled:opacity-45"
       disabled={props.disabled}
       onPress={props.supportsFiles ? undefined : () => void props.onPickMedia()}
     >
       <SymbolView
         name="plus"
-        size={Math.round((props.size === "large" ? 26 : 20) * scale)}
+        size={Math.round((props.size === "large" ? 22 : 19) * scale)}
         weight="regular"
         tintColorClassName="accent-icon"
         type="monochrome"

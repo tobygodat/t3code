@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
+import IconGitPullRequest from "@tabler/icons-react-native/IconGitPullRequest";
 import { GlassView } from "expo-glass-effect";
 import * as Haptics from "expo-haptics";
 import { SymbolView as ExpoSymbolView, type SFSymbol } from "expo-symbols";
@@ -24,7 +25,6 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
-import { SymbolView, type AppSymbolName } from "../../../components/ui/AppSymbol";
 import { AppText as Text } from "../../../components/ui/AppText";
 import { Menu } from "../../../components/ui/Menu";
 import type { MenuProps } from "../../../components/ui/Menu.types";
@@ -35,7 +35,7 @@ import { PullRequestGlyph } from "../../pull-requests/pullRequestGlyphs";
 import { openSettings } from "../../settings/settings-navigation";
 import { useOpenWorkspaceDetail } from "../useOpenWorkspaceDetail";
 import { isSharedSlotTab, type NavigationTab, type SharedSlotTab } from "./navigation-tab-order";
-import { NAVIGATION_TAB_ICONS, WORKSPACE_TAB_LABELS } from "./navigation-tabs";
+import { WORKSPACE_TAB_LABELS } from "./navigation-tabs";
 
 export type CustomDockTab = NavigationTab | "settings";
 
@@ -45,8 +45,9 @@ const LENS_MAX_WIDTH = 72;
 const TAB_SIDE_PADDING = 24;
 const BAR_SIDE_MARGIN = 16;
 const FADE_OVERHANG = 36;
-const COMPOSER_PILL_HEIGHT = 48;
+const COMPOSER_PILL_HEIGHT = 46;
 const COMPOSER_PILL_GAP = 10;
+const COMPOSER_ACTION_SIZE = 34;
 // Far enough to clear the blended dock and the New chat pill when the keyboard hides the dock.
 const DOCK_HIDE_OFFSET = TAB_ROW_HEIGHT + COMPOSER_PILL_HEIGHT + COMPOSER_PILL_GAP + 64;
 
@@ -87,29 +88,44 @@ function clampIndex(x: number, itemWidth: number, count: number): number {
 type DockMenuAction = MenuProps["actions"][number];
 
 function renderTabGlyph(tab: CustomDockTab, active: boolean, tintColor: string) {
-  const weight = active ? "semibold" : "regular";
-  if (tab === "settings" || tab === "threads") {
-    const sfName: SFSymbol =
-      tab === "settings"
-        ? active
-          ? "gearshape.fill"
-          : "gearshape"
-        : active
-          ? "bubble.left.and.bubble.right.fill"
-          : "bubble.left.and.bubble.right";
+  if (tab === "pullRequests") {
+    return <IconGitPullRequest size={19} color={tintColor} strokeWidth={active ? 1.85 : 1.45} />;
+  }
+  if (tab === "settings") {
     return (
       <ExpoSymbolView
-        name={sfName}
-        size={21}
+        name="gearshape"
+        size={19.5}
         tintColor={tintColor}
         type="monochrome"
-        weight={weight}
+        weight={active ? "medium" : "light"}
       />
     );
   }
-  const iconName: AppSymbolName = NAVIGATION_TAB_ICONS[tab];
+  const sfName: SFSymbol =
+    tab === "threads"
+      ? active
+        ? "bubble.fill"
+        : "bubble"
+      : tab === "issues"
+        ? active
+          ? "circle.inset.filled"
+          : "circle.circle"
+        : tab === "usage"
+          ? active
+            ? "chart.bar.fill"
+            : "chart.bar"
+          : active
+            ? "bolt.fill"
+            : "bolt";
   return (
-    <SymbolView name={iconName} size={21} tintColor={tintColor} type="monochrome" weight={weight} />
+    <ExpoSymbolView
+      name={sfName}
+      size={19}
+      tintColor={tintColor}
+      type="monochrome"
+      weight={active ? "medium" : "light"}
+    />
   );
 }
 
@@ -206,6 +222,8 @@ function ComposerPromptPill(props: {
   readonly fallbackBorderColor: string;
   readonly textColor: string;
   readonly iconColor: string;
+  readonly actionBackgroundColor: string;
+  readonly actionForegroundColor: string;
   readonly isDark: boolean;
   readonly reducedMotion: boolean;
   readonly onPress?: () => void;
@@ -241,7 +259,7 @@ function ComposerPromptPill(props: {
     onPress?.();
   }, [onPress]);
 
-  const content = (
+  const pillContent = (
     <Animated.View style={[styles.composerContent, contentStyle]}>
       <Pressable
         accessibilityRole="button"
@@ -255,10 +273,10 @@ function ComposerPromptPill(props: {
       >
         <ExpoSymbolView
           name="plus"
-          size={18}
+          size={19}
           tintColor={props.iconColor}
           type="monochrome"
-          weight="medium"
+          weight="regular"
         />
         <Text
           allowFontScaling={false}
@@ -267,13 +285,18 @@ function ComposerPromptPill(props: {
         >
           {props.label}
         </Text>
-        <ExpoSymbolView
-          name="square.and.pencil"
-          size={17}
-          tintColor={props.iconColor}
-          type="monochrome"
-          weight="medium"
-        />
+        <View
+          style={[styles.composerActionCircle, { backgroundColor: props.actionBackgroundColor }]}
+        >
+          <ExpoSymbolView
+            name="square.and.pencil"
+            size={15}
+            tintColor={props.actionForegroundColor}
+            type="monochrome"
+            weight="medium"
+            style={styles.composerActionGlyph}
+          />
+        </View>
       </Pressable>
     </Animated.View>
   );
@@ -288,7 +311,7 @@ function ComposerPromptPill(props: {
             colorScheme={props.isDark ? "dark" : "light"}
             style={styles.composerSurface}
           >
-            {content}
+            {pillContent}
           </GlassView>
         ) : (
           <View
@@ -303,7 +326,7 @@ function ComposerPromptPill(props: {
               },
             ]}
           >
-            {content}
+            {pillContent}
           </View>
         )}
       </Animated.View>
@@ -729,15 +752,18 @@ export function CustomWorkspaceTabBar(props: {
     [messages],
   );
 
-  const screenBg = colors["--color-screen"] ?? (isDark ? "#09090b" : "#fcfcfc");
-  const activeColor = colors["--color-foreground"] ?? (isDark ? "#fafafa" : "#111111");
-  const inactiveColor = colors["--color-foreground-muted"] ?? (isDark ? "#8e8e93" : "#6e6e73");
-  const lensTint = isDark ? "rgba(255, 255, 255, 0.12)" : "rgba(0, 0, 0, 0.055)";
-  const lensFallbackFill = isDark ? "rgba(255, 255, 255, 0.13)" : "rgba(0, 0, 0, 0.065)";
-  const fallbackBorder = isDark ? "rgba(255, 255, 255, 0.10)" : "rgba(0, 0, 0, 0.07)";
-  const composerFallbackBg = isDark ? "rgba(28, 28, 30, 0.94)" : "rgba(247, 247, 248, 0.96)";
-  const composerTextColor = colors["--color-foreground-muted"] ?? (isDark ? "#98989d" : "#8e8e93");
-  const composerIconColor = colors["--color-foreground"] ?? (isDark ? "#e5e5ea" : "#1c1c1e");
+  const screenBg = colors["--color-screen"] ?? (isDark ? "#171717" : "#ffffff");
+  const activeColor = colors["--color-foreground"] ?? (isDark ? "#f3f3f3" : "#0d0d0d");
+  const inactiveColor = isDark ? "rgba(255, 255, 255, 0.56)" : "rgba(0, 0, 0, 0.48)";
+  const lensTint = isDark ? "rgba(255, 255, 255, 0.14)" : "rgba(0, 0, 0, 0.065)";
+  const lensFallbackFill = isDark ? "rgba(255, 255, 255, 0.14)" : "rgba(0, 0, 0, 0.065)";
+  const fallbackBorder = isDark ? "rgba(255, 255, 255, 0.12)" : "rgba(0, 0, 0, 0.08)";
+  const composerFallbackBg = isDark ? "rgba(33, 33, 33, 0.96)" : "rgba(247, 247, 248, 0.96)";
+  const composerTextColor = colors["--color-placeholder"] ?? (isDark ? "#9a9aa0" : "#68686e");
+  const composerIconColor = colors["--color-foreground"] ?? (isDark ? "#f3f3f3" : "#0d0d0d");
+  const composerActionBg = colors["--color-prominent-action"] ?? (isDark ? "#f3f3f3" : "#0d0d0d");
+  const composerActionFg =
+    colors["--color-prominent-action-foreground"] ?? (isDark ? "#171717" : "#ffffff");
 
   const bottomPadding = Math.max(insets.bottom - 12, 16);
   const showComposerPill = composerIndex >= 0 && selectedTab === "threads";
@@ -762,6 +788,8 @@ export function CustomWorkspaceTabBar(props: {
           fallbackBorderColor={fallbackBorder}
           textColor={composerTextColor}
           iconColor={composerIconColor}
+          actionBackgroundColor={composerActionBg}
+          actionForegroundColor={composerActionFg}
           isDark={isDark}
           reducedMotion={reducedMotion}
           onPress={onCompose}
@@ -844,15 +872,27 @@ const styles = StyleSheet.create({
   },
   composerPressable: {
     flex: 1,
-    paddingHorizontal: 18,
+    paddingLeft: 15,
+    paddingRight: 6,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: 10,
   },
   composerPillText: {
-    fontSize: 15,
+    flex: 1,
+    fontSize: 16,
     fontWeight: "400",
-    letterSpacing: -0.1,
+    letterSpacing: -0.2,
+  },
+  composerActionCircle: {
+    width: COMPOSER_ACTION_SIZE,
+    height: COMPOSER_ACTION_SIZE,
+    borderRadius: COMPOSER_ACTION_SIZE / 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  composerActionGlyph: {
+    transform: [{ translateX: 0.5 }, { translateY: -0.5 }],
   },
   fallbackShadow: {
     shadowColor: "#000000",

@@ -12,16 +12,18 @@ import {
   PUSH_HOOKS_APPROVAL_QUESTION,
   pushHooksApprovalRows,
 } from "@t3tools/client-runtime/state/thread-requests";
-import { T, useGT, useMessages } from "gt-react-native";
+import { T, useGT, useMessages, Var } from "gt-react-native";
 import { type ComponentRef, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
+import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import type { PendingApproval } from "../../lib/threadActivity";
 
 export interface PendingApprovalCardProps {
   readonly canOperateThread: boolean;
   readonly approval: PendingApproval;
+  readonly pendingCount?: number;
   readonly respondingApprovalId: RuntimeRequestId | null;
   readonly onRespond: (
     requestId: RuntimeRequestId,
@@ -44,20 +46,77 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
   const canRespond = props.approval.responseCapability === "live";
   const disabled = !canRespond || props.respondingApprovalId === props.approval.requestId;
   const [explanationOpen, setExplanationOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const pendingCount = props.pendingCount ?? 1;
   // T3 Code's own question reads as the app asking: a plain sentence, then what it names.
   const { pushHooks } = props.approval;
+  const title = pushHooks
+    ? m(PUSH_HOOKS_APPROVAL_QUESTION)
+    : (props.approval.appName ?? props.approval.requestKind);
   const detail =
     !pushHooks && props.approval.detail ? approvalTextParts(props.approval.detail) : null;
+  if (collapsed) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={gt("Expand approval needed, {title}", { title })}
+        onPress={() => setCollapsed(false)}
+        className="flex-row items-center gap-2 rounded-full border border-border bg-card-alt px-4 py-2.5 active:opacity-70"
+      >
+        <Text className="font-t3-bold text-2xs uppercase tracking-[1.1px] text-foreground-secondary">
+          <T>Approval needed</T>
+        </Text>
+        {pendingCount > 1 ? (
+          <Text className="font-sans text-xs text-foreground-muted">
+            <T>
+              1 of <Var>{pendingCount}</Var>
+            </T>
+          </Text>
+        ) : null}
+        <Text className="min-w-0 flex-1 font-sans text-xs text-foreground" numberOfLines={1}>
+          {title}
+        </Text>
+        <SymbolView
+          name="chevron.up"
+          size={12}
+          tintColorClassName="accent-icon-subtle"
+          type="monochrome"
+        />
+      </Pressable>
+    );
+  }
   return (
     <View className="gap-2.5 rounded-[20px] border border-border bg-card-alt p-4">
-      <Text className="font-t3-bold text-2xs uppercase tracking-[1.1px] text-foreground-secondary">
-        <T>Approval needed</T>
-      </Text>
-      <Text className="font-t3-bold text-lg text-foreground">
-        {pushHooks
-          ? m(PUSH_HOOKS_APPROVAL_QUESTION)
-          : (props.approval.appName ?? props.approval.requestKind)}
-      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={gt("Collapse approval")}
+        onPress={() => setCollapsed(true)}
+        className="flex-row items-start gap-2"
+      >
+        <View className="flex-1 gap-1.5">
+          <View className="flex-row items-center gap-2">
+            <Text className="font-t3-bold text-2xs uppercase tracking-[1.1px] text-foreground-secondary">
+              <T>Approval needed</T>
+            </Text>
+            {pendingCount > 1 ? (
+              <Text className="font-sans text-xs text-foreground-muted">
+                <T>
+                  1 of <Var>{pendingCount}</Var>
+                </T>
+              </Text>
+            ) : null}
+          </View>
+          <Text className="font-t3-bold text-lg text-foreground">{title}</Text>
+        </View>
+        <View className="h-8 w-8 items-center justify-center rounded-full bg-subtle-strong">
+          <SymbolView
+            name="chevron.down"
+            size={13}
+            tintColorClassName="accent-icon-subtle"
+            type="monochrome"
+          />
+        </View>
+      </Pressable>
       {pushHooks ? (
         <View className="gap-1.5">
           {pushHooksApprovalRows(pushHooks, m).map((row, index) => (

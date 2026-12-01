@@ -471,6 +471,7 @@ export function useSelectedThreadRequests() {
     activePendingApproval,
     activePendingApprovals,
     activePendingUserInput,
+    activePendingUserInputCount: activePendingUserInputs.length,
     activePendingUserInputDrafts,
     activePendingUserInputAnswers,
     respondingApprovalId,

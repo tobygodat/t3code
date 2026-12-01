@@ -26,10 +26,10 @@ export function Chip(props: {
 }) {
   const small = props.size === "small";
   const layout = cn(
-    "flex-row items-center gap-1.5 rounded-2xl px-3",
+    "flex-row items-center gap-1.5 rounded-full px-3",
     small ? "py-1" : "min-h-8 py-1.5",
   );
-  const iconColor = props.selected ? "accent-primary-foreground" : "accent-icon-muted";
+  const iconColor = props.selected ? "accent-prominent-action-foreground" : "accent-icon-muted";
   const content = (
     <>
       {props.icon ? (
@@ -42,13 +42,13 @@ export function Chip(props: {
           "shrink",
           !small && "max-w-[180px]",
           !small && "font-t3-medium",
-          props.selected ? "text-primary-foreground" : "text-foreground-muted",
+          props.selected ? "text-prominent-action-foreground" : "text-foreground-muted",
         )}
       >
         {props.label}
       </AppText>
       {props.trailingIcon ? (
-        <SymbolView name={props.trailingIcon} size={11} tintColorClassName={iconColor} />
+        <SymbolView name={props.trailingIcon} size={10} tintColorClassName={iconColor} />
       ) : null}
     </>
   );
@@ -57,7 +57,7 @@ export function Chip(props: {
       <ChipGlass
         isInteractive
         colorScheme={props.colorScheme}
-        tintColorClassName={props.selected ? "accent-primary" : undefined}
+        tintColorClassName={props.selected ? "accent-prominent-action" : undefined}
         className={layout}
       >
         {content}
@@ -66,7 +66,7 @@ export function Chip(props: {
       <View
         className={cn(
           layout,
-          props.selected ? "bg-primary" : small ? "bg-grouped-card" : "bg-subtle",
+          props.selected ? "bg-prominent-action" : small ? "bg-grouped-card" : "bg-subtle",
         )}
       >
         {content}

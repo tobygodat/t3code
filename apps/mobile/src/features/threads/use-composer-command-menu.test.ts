@@ -98,7 +98,7 @@ describe("mobile slash commands", () => {
         trigger: { rangeStart: 0, rangeEnd: 3 },
         item,
       }),
-    ).toEqual({ text: "/plan ", cursor: 6 });
+    ).toEqual({ text: "/plan ", cursor: 6, interactionMode: null });
   });
 
   it("offers T3's /clear in place of the provider's, only at the message start", () => {
@@ -185,5 +185,28 @@ describe("mobile model mentions", () => {
     ["unavailable", [provider("traex", { availability: "unavailable" })]],
   ] as const)("does not suggest a preserved selection whose provider is %s", (_, providers) => {
     expect(buildComposerModelItems([option("traex:gpt-6.1")], "gpt", providers)).toEqual([]);
+  });
+
+  it("opens model settings instead of inserting literal /model text", () => {
+    const items = buildComposerSlashCommandItems({
+      query: "mod",
+      atMessageStart: true,
+      hasThread: true,
+      allowInteractionMode: false,
+      selectedProviderStatus: {
+        driver: ProviderDriverKind.make("codex"),
+        slashCommands: [],
+      },
+    });
+    const item = items[0];
+    if (!item) throw new Error("Expected the /model command");
+    expect(
+      resolveComposerCommandSelection({
+        draftMessage: "Check /mod",
+        trigger: { rangeStart: 6, rangeEnd: 10 },
+        item,
+        allowInteractionMode: false,
+      }),
+    ).toEqual({ text: "Check ", cursor: 6, interactionMode: null, openModelSettings: true });
   });
 });
