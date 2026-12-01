@@ -16,6 +16,7 @@ import type {
   ModelSelection,
   ProjectId,
   ProviderInstanceId,
+  ProviderInteractionMode,
   ProviderOptionDescriptor,
   ProviderOptionSelection,
   RuntimeMode,
@@ -28,7 +29,6 @@ import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import {
   getProviderOptionCurrentLabel,
   getProviderOptionCurrentValue,
-  getProviderOptionDescriptors,
 } from "@t3tools/shared/model";
 import {
   useNavigation,
@@ -39,15 +39,7 @@ import {
 import { type NativeStackNavigationProp } from "@react-navigation/native-stack";
 import * as Haptics from "expo-haptics";
 import { AsyncResult } from "effect/reactivity";
-import {
-  createContext,
-  use,
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, use, useEffect, useRef, useState, type ReactNode } from "react";
 import { Platform, Pressable, RefreshControl, ScrollView, TextInput, View } from "react-native";
 import Animated, {
   FadeIn,
@@ -119,13 +111,14 @@ import {
   selectableChoices,
 } from "./thread-settings-options";
 import {
-  canCommitPendingModel,
   favoritesFirst,
   modelFavoriteKey,
   modelMatchesCatalogQuery,
-  pendingModelAfterPress,
   providerSectionIsCollapsed,
+  resolveModelSelectionPress,
 } from "./thread-settings-sheet-state";
+import { resolveProviderInteractionMode } from "../../state/legacy-plan-mode";
+import { useLegacyPlanModeState } from "./use-legacy-plan-mode-enabled";
 import { formatProviderUpdateRequiredNotice } from "@t3tools/client-runtime/providerUpdateRequiredModels";
 
 const PRIMARY_PROVIDER_DRIVERS: ReadonlySet<string> = new Set([
@@ -283,6 +276,8 @@ type ThreadSettingsSessionProps = {
   readonly onUpdateOptionSelections: (selections: ReadonlyArray<ProviderOptionSelection>) => void;
   readonly runtimeMode: RuntimeMode;
   readonly onUpdateRuntimeMode: (mode: RuntimeMode) => void;
+  readonly interactionMode?: ProviderInteractionMode;
+  readonly onUpdateInteractionMode?: (mode: ProviderInteractionMode) => void;
 };
 
 /** The composer draft the sheet edits: the thread's own, or a queued message being edited. */
@@ -306,20 +301,19 @@ type ThreadSettingsSessionValue = {
   readonly runtimeMode: RuntimeMode;
   readonly runtimeModeChoices: ReturnType<typeof runtimeModeChoicesForSupportedModes>;
   readonly onUpdateRuntimeMode: (mode: RuntimeMode) => void;
+  readonly interactionMode?: ProviderInteractionMode;
+  readonly onUpdateInteractionMode?: (mode: ProviderInteractionMode) => void;
   readonly displayedDescriptors: ReadonlyArray<ProviderOptionDescriptor>;
   readonly promptTraits: ReturnType<typeof getPromptControlledTraits>;
   readonly displayedModelSelection: ModelSelection | null;
   readonly reportedModelSelection: ModelSelection | null;
   readonly providerExpansionOverrides: ReadonlySet<string>;
   readonly hasLegacyModels: boolean;
-  readonly pendingModel: ModelOption | null;
   readonly providerFilter: string | null;
   readonly searchQuery: string;
   readonly showLegacy: boolean;
   readonly applyOptionChange: (id: string, value: string | boolean) => void;
-  readonly commitPendingModel: () => boolean;
   readonly isApplied: (option: ModelOption) => boolean;
-  readonly isDisplayed: (option: ModelOption) => boolean;
   readonly pressModel: (option: ModelOption) => void;
   readonly setProviderFilter: (providerKey: string | null) => void;
   readonly setSearchQuery: (query: string) => void;
@@ -488,27 +482,14 @@ function ThreadSettingsSessionProvider(
   const [providerExpansionOverrides, setProviderExpansionOverrides] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
-  const [pendingModel, setPendingModel] = useState<ModelOption | null>(null);
-  const [pendingPrompt, setPendingPrompt] = useState<string | null>(null);
-  const displayedPrompt = pendingModel ? (pendingPrompt ?? props.prompt) : props.prompt;
 
   const isApplied = (option: ModelOption) =>
     option.selection.instanceId === props.selectedModel?.instanceId &&
     option.selection.model === props.selectedModel.model;
-  const isDisplayed = (option: ModelOption) =>
-    pendingModel ? option.key === pendingModel.key : isApplied(option);
 
-  const displayedDescriptors = pendingModel
-    ? pendingModel.capabilities
-      ? getProviderOptionDescriptors({
-          caps: pendingModel.capabilities,
-          selections: pendingModel.selection.options,
-        })
-      : []
-    : props.optionDescriptors;
-  const promptTraits = getPromptControlledTraits(displayedDescriptors, displayedPrompt);
+  const displayedDescriptors = props.optionDescriptors;
+  const promptTraits = getPromptControlledTraits(displayedDescriptors, props.prompt);
   const displayedModel =
-    pendingModel ??
     props.providerGroups.flatMap((group) => group.models).find((option) => isApplied(option)) ??
     null;
   const runtimeModeChoices = runtimeModeChoicesForSupportedModes(
@@ -522,23 +503,6 @@ function ThreadSettingsSessionProvider(
   const hasLegacyModels = props.providerGroups.some((group) =>
     group.models.some((model) => model.isLegacy),
   );
-  const commitPendingModel = () => {
-    if (pendingModel) {
-      if (!canCommitPendingModel(pendingModel, props.providerGroups)) {
-        Dialog.alert(
-          "Model unavailable",
-          "Set up this provider on web or desktop, or select another model.",
-        );
-        return false;
-      }
-      void Haptics.selectionAsync();
-      props.onSelectModel(pendingModel);
-      if (pendingPrompt !== null && pendingPrompt !== props.prompt) {
-        props.onPromptChange(pendingPrompt);
-      }
-    }
-    return true;
-  };
 
   const applyOptionChange = (id: string, value: string | boolean) => {
     const descriptor = displayedDescriptors.find((entry) => entry.id === id);
@@ -547,18 +511,14 @@ function ThreadSettingsSessionProvider(
         ? getTraitSelectChange(
             { ...promptTraits, descriptors: displayedDescriptors },
             descriptor,
-            displayedPrompt,
+            props.prompt,
             value,
           )
         : null;
     if (descriptor?.type === "select") {
       if (!change) return;
-      if (change.prompt !== displayedPrompt) {
-        if (pendingModel) {
-          setPendingPrompt(change.prompt);
-        } else {
-          props.onPromptChange(change.prompt);
-        }
+      if (change.prompt !== props.prompt) {
+        props.onPromptChange(change.prompt);
       }
     }
     const next = change
@@ -567,15 +527,7 @@ function ThreadSettingsSessionProvider(
     if (!next) {
       return;
     }
-    if (pendingModel) {
-      rememberModelOptions(pendingModel.selection.instanceId, pendingModel.selection.model, next);
-      setPendingModel({
-        ...pendingModel,
-        selection: { ...pendingModel.selection, options: next },
-      });
-    } else {
-      props.onUpdateOptionSelections(next);
-    }
+    props.onUpdateOptionSelections(next);
   };
 
   const toggleProvider = (providerKey: string) => {
@@ -589,18 +541,22 @@ function ThreadSettingsSessionProvider(
   };
 
   const pressModel = (option: ModelOption) => {
-    void Haptics.selectionAsync();
-    if (isApplied(option) || option.key !== pendingModel?.key) {
-      setPendingPrompt(null);
+    const outcome = resolveModelSelectionPress({
+      pressed: option,
+      pressedIsApplied: isApplied(option),
+      groups: props.providerGroups,
+      restoreSelection: props.restoreSelection,
+    });
+    if (outcome.kind === "noop") return;
+    if (outcome.kind === "unavailable") {
+      Dialog.alert(
+        "Model unavailable",
+        "Set up this provider on web or desktop, or select another model.",
+      );
+      return;
     }
-    setPendingModel((current) =>
-      pendingModelAfterPress({
-        current,
-        pressed: option,
-        pressedIsApplied: isApplied(option),
-        restoreSelection: props.restoreSelection,
-      }),
-    );
+    void Haptics.selectionAsync();
+    props.onSelectModel(outcome.option);
   };
 
   const value = {
@@ -614,22 +570,23 @@ function ThreadSettingsSessionProvider(
     runtimeMode: compatibleRuntimeMode,
     runtimeModeChoices,
     onUpdateRuntimeMode: props.onUpdateRuntimeMode,
+    ...(props.interactionMode !== undefined ? { interactionMode: props.interactionMode } : {}),
+    ...(props.onUpdateInteractionMode !== undefined
+      ? { onUpdateInteractionMode: props.onUpdateInteractionMode }
+      : {}),
     displayedDescriptors,
     promptTraits,
-    displayedModelSelection: pendingModel?.selection ?? props.selectedModel,
-    reportedModelSelection: pendingModel ? null : (props.reportedModelSelection ?? null),
+    displayedModelSelection: props.selectedModel,
+    reportedModelSelection: props.reportedModelSelection ?? null,
     favoriteKeys,
     favoritesLoaded,
     providerExpansionOverrides,
     hasLegacyModels,
-    pendingModel,
     providerFilter,
     searchQuery,
     showLegacy: showLegacyToggle,
     applyOptionChange,
-    commitPendingModel,
     isApplied,
-    isDisplayed,
     pressModel,
     setProviderFilter,
     setSearchQuery,
@@ -689,6 +646,10 @@ type ThreadSettingsCatalogItem =
   | {
       readonly kind: "options";
       readonly key: "options";
+    }
+  | {
+      readonly kind: "catalogFooter";
+      readonly key: "catalogFooter";
     };
 
 function ThreadSettingsModelListRow(props: {
@@ -714,7 +675,7 @@ function ThreadSettingsModelListRow(props: {
       }
       hiddenUpdatePending={session.pendingHiddenKeys.has(props.option.key)}
       option={props.option}
-      selected={session.isDisplayed(props.option)}
+      selected={session.isApplied(props.option)}
     />
   );
 }
@@ -757,7 +718,7 @@ function buildThreadSettingsCatalogItems(
         ? group.models
         : group.models.filter(
             (model) =>
-              !model.isLegacy || session.isDisplayed(model) || session.favoriteKeys.has(model.key),
+              !model.isLegacy || session.isApplied(model) || session.favoriteKeys.has(model.key),
           );
     const visibleModels = favoritesFirst(
       catalogModels.filter(
@@ -828,7 +789,6 @@ function ThreadSettingsOptionsItem(props: {
   readonly animationsReady: boolean;
   readonly onOpenSubmenu: (submenu: ThreadSettingsSubmenuPage) => void;
 }) {
-  const insets = useSafeAreaInsets();
   const session = useThreadSettingsSession();
   const configs = useAtomValue(environmentServerConfigsAtom);
   const selectedProvider = session.environmentId
@@ -836,11 +796,9 @@ function ThreadSettingsOptionsItem(props: {
         .get(session.environmentId)
         ?.providers.find((provider) => provider.instanceId === session.providerInstanceId) ?? null)
     : null;
-  // Both iOS search layouts float a bottom toolbar over the list's last rows.
-  const bottomToolbarInset = Platform.OS === "ios" ? NATIVE_MAIL_SEARCH_TOOLBAR_CONTENT_INSET : 0;
 
   return (
-    <View style={{ paddingBottom: insets.bottom + bottomToolbarInset + 12 }}>
+    <View className="pb-2">
       <ChatGptSharingStatus provider={selectedProvider} />
       <Text className="px-5 pb-2 pt-2 text-sm font-t3-medium text-foreground-muted">Options</Text>
       <Animated.View
@@ -890,6 +848,17 @@ function ThreadSettingsOptionsItem(props: {
             </Animated.View>
           );
         })}
+        {session.onUpdateInteractionMode ? (
+          <Animated.View layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}>
+            <SwitchRow
+              label="Plan mode"
+              value={session.interactionMode === "plan"}
+              onValueChange={(enabled) =>
+                session.onUpdateInteractionMode?.(enabled ? "plan" : "default")
+              }
+            />
+          </Animated.View>
+        ) : null}
         <Animated.View layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}>
           <DisclosureRow
             isLast
@@ -902,7 +871,18 @@ function ThreadSettingsOptionsItem(props: {
           />
         </Animated.View>
       </Animated.View>
+    </View>
+  );
+}
 
+function ThreadSettingsCatalogFooter() {
+  const session = useThreadSettingsSession();
+  const insets = useSafeAreaInsets();
+  // Both iOS search layouts float a bottom toolbar over the list's last rows.
+  const bottomToolbarInset = Platform.OS === "ios" ? NATIVE_MAIL_SEARCH_TOOLBAR_CONTENT_INSET : 0;
+
+  return (
+    <View style={{ paddingBottom: insets.bottom + bottomToolbarInset + 12 }}>
       <Text className="px-5 pb-2 pt-7 text-sm font-t3-medium text-foreground-muted">Catalog</Text>
       <View className="mx-4 overflow-hidden rounded-2xl bg-grouped-card">
         <SwitchRow
@@ -950,10 +930,21 @@ function ThreadSettingsMainContent(props: {
   const catalogItems = buildThreadSettingsCatalogItems(session);
   const hasActiveCatalogFilter =
     session.providerFilter !== null || session.searchQuery.trim().length > 0;
-  const listItems = [
-    ...(catalogItems.length === 0 ? ([{ kind: "empty", key: "empty" }] as const) : catalogItems),
-    { kind: "options", key: "options" },
-  ] satisfies ReadonlyArray<ThreadSettingsCatalogItem>;
+  const catalogEntries =
+    catalogItems.length === 0 ? ([{ kind: "empty", key: "empty" }] as const) : catalogItems;
+  const listItems = (
+    hasActiveCatalogFilter
+      ? [
+          ...catalogEntries,
+          { kind: "options", key: "options" },
+          { kind: "catalogFooter", key: "catalogFooter" },
+        ]
+      : [
+          { kind: "options", key: "options" },
+          ...catalogEntries,
+          { kind: "catalogFooter", key: "catalogFooter" },
+        ]
+  ) satisfies ReadonlyArray<ThreadSettingsCatalogItem>;
   const renderCatalogItem = (itemProps: LegendListRenderItemProps<ThreadSettingsCatalogItem>) => {
     const item = itemProps.item;
     let content: ReactNode;
@@ -983,13 +974,15 @@ function ThreadSettingsMainContent(props: {
           </Text>
         </View>
       );
-    } else {
+    } else if (item.kind === "options") {
       content = (
         <ThreadSettingsOptionsItem
           animationsReady={animationsReady}
           onOpenSubmenu={props.onOpenSubmenu}
         />
       );
+    } else {
+      content = <ThreadSettingsCatalogFooter />;
     }
 
     return (
@@ -1215,10 +1208,6 @@ function ThreadSettingsModelsScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<ThreadSettingsPickerStackParams>>();
   const usesNativeMailSearchToolbar = useThreadSettingsMailSearchToolbar();
   const hasCustomCatalogFilter = session.providerFilter !== null || session.showLegacy;
-  const commitAndClose = useEffectEvent(() => {
-    if (!session.commitPendingModel()) return;
-    presentation.onClose();
-  });
   const providerFilters = [
     { id: "all-providers", title: "All providers", value: null },
     { id: "favorites", title: "Favorites", value: FAVORITES_PROVIDER_FILTER },
@@ -1302,9 +1291,9 @@ function ThreadSettingsModelsScreen() {
               </AndroidAnchoredMenu>
             </View>
           }
-          onCancel={presentation.onClose}
+          onClose={presentation.onClose}
+          accessibilityLabel="Close thread settings"
           title="Thread settings"
-          confirm={session.pendingModel ? { label: "Save", onPress: commitAndClose } : undefined}
         />
       ) : null}
       <NativeStackScreenOptions
@@ -1360,12 +1349,8 @@ function ThreadSettingsModelsScreen() {
       {Platform.OS === "ios" ? (
         <SheetHeader
           title="Thread settings"
-          onCancel={presentation.onClose}
-          accessibilityLabel="Cancel thread settings"
-          confirm={{
-            label: session.pendingModel ? "Save thread settings" : "Done",
-            onPress: commitAndClose,
-          }}
+          onClose={presentation.onClose}
+          accessibilityLabel="Close thread settings"
         />
       ) : null}
       {Platform.OS === "ios" && !usesNativeMailSearchToolbar ? (
@@ -1515,6 +1500,7 @@ export function ExistingThreadSettingsRouteScreen({
   // A queued edit can end while the sheet is open; the prompt then belongs to the thread's draft.
   const draftKey = activeComposerDraftKey(threadKey, route.params.draftKey, queuedRunEdit);
   const prompt = useComposerDraft(draftKey).text;
+  const { enabled: planModeEnabled } = useLegacyPlanModeState();
 
   if (!selectedThread) {
     return <View className="flex-1 bg-sheet" />;
@@ -1522,6 +1508,15 @@ export function ExistingThreadSettingsRouteScreen({
 
   const serverConfig = selectedEnvironmentRuntime?.serverConfig ?? null;
   const modelSelection = draftSettings.modelSelection ?? selectedThread.modelSelection;
+  const selectedProvider =
+    serverConfig?.providers.find((provider) => provider.instanceId === modelSelection.instanceId) ??
+    null;
+  const canToggleInteractionMode =
+    planModeEnabled && selectedProvider?.showInteractionModeToggle !== false;
+  const interactionMode = resolveProviderInteractionMode(
+    selectedProvider,
+    draftSettings.interactionMode ?? selectedThread.interactionMode,
+  );
   const lockedProviderInstanceId = threadAllowsProviderSwitch({
     thread: selectedThread,
     projection: structure?.projection,
@@ -1566,6 +1561,13 @@ export function ExistingThreadSettingsRouteScreen({
       }}
       runtimeMode={draftSettings.runtimeMode ?? selectedThread.runtimeMode}
       onUpdateRuntimeMode={(runtimeMode) => updateComposerDraftSettings(threadKey, { runtimeMode })}
+      interactionMode={interactionMode}
+      {...(canToggleInteractionMode
+        ? {
+            onUpdateInteractionMode: (nextMode: ProviderInteractionMode) =>
+              updateComposerDraftSettings(threadKey, { interactionMode: nextMode }),
+          }
+        : {})}
       onClose={() => navigation.goBack()}
     />
   );
@@ -1579,6 +1581,8 @@ export function NewTaskThreadSettingsRouteScreen() {
     capabilities: flow.selectedModelOption?.capabilities,
     selections: flow.selectedModel?.options,
   });
+  const canToggleInteractionMode =
+    flow.planModeEnabled && flow.selectedProviderStatus?.showInteractionModeToggle !== false;
 
   return (
     <ThreadSettingsPickerScreen
@@ -1595,6 +1599,8 @@ export function NewTaskThreadSettingsRouteScreen() {
       onUpdateOptionSelections={flow.setSelectedModelOptions}
       runtimeMode={flow.runtimeMode}
       onUpdateRuntimeMode={flow.setRuntimeMode}
+      interactionMode={flow.interactionMode}
+      {...(canToggleInteractionMode ? { onUpdateInteractionMode: flow.setInteractionMode } : {})}
       onClose={() => navigation.goBack()}
     />
   );

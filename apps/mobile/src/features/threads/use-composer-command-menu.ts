@@ -176,8 +176,16 @@ export function resolveComposerCommandSelection(input: {
   readonly text: string;
   readonly cursor: number;
   readonly interactionMode: ProviderInteractionMode | null;
+  readonly openModelSettings?: true;
 } {
   const { draftMessage, trigger, item } = input;
+  if (item.type === "slash-command" && item.command === "model") {
+    return {
+      ...replaceTextRange(draftMessage, trigger.rangeStart, trigger.rangeEnd, ""),
+      interactionMode: null,
+      openModelSettings: true,
+    };
+  }
   if (
     input.allowInteractionMode &&
     item.type === "slash-command" &&
@@ -224,6 +232,7 @@ export function useComposerCommandMenu({
   enabled = true,
   onChangeDraftMessage,
   onUpdateInteractionMode,
+  onOpenModelSettings,
   onUsageLimits,
 }: {
   readonly draftMessage: string;
@@ -245,6 +254,7 @@ export function useComposerCommandMenu({
   readonly enabled?: boolean;
   readonly onChangeDraftMessage: (value: string) => void;
   readonly onUpdateInteractionMode?: (mode: ProviderInteractionMode) => void;
+  readonly onOpenModelSettings?: () => void;
   readonly onUsageLimits?: () => void;
 }) {
   const [localSelection, setLocalSelection] = useState(() => ({
@@ -604,6 +614,9 @@ export function useComposerCommandMenu({
     });
     setSelection({ start: result.cursor, end: result.cursor });
     onChangeDraftMessage(result.text);
+    if (result.openModelSettings) {
+      onOpenModelSettings?.();
+    }
     if (result.interactionMode !== null) {
       onUpdateInteractionMode?.(result.interactionMode);
     }

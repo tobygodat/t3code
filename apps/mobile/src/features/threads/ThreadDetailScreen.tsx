@@ -245,6 +245,7 @@ export interface ThreadDetailScreenProps {
   readonly activePendingApprovals: ReadonlyArray<PendingApproval>;
   readonly respondingApprovalId: RuntimeRequestId | null;
   readonly activePendingUserInput: PendingUserInput | null;
+  readonly activePendingUserInputCount?: number;
   readonly activePendingUserInputDrafts: Record<string, PendingUserInputDraftAnswer>;
   readonly activePendingUserInputAnswers: Record<string, string | ReadonlyArray<string>> | null;
   readonly respondingUserInputId: RuntimeRequestId | null;
@@ -287,6 +288,7 @@ export interface ThreadDetailScreenProps {
       hasAttachmentsOrContext: boolean,
     ) => Promise<boolean | "responded">,
   ) => Promise<MessageId | null>;
+  readonly onImplementPlan?: (planMarkdown: string) => Promise<MessageId | null>;
   readonly onReconnectEnvironment: () => void;
   readonly canSwitchThreadProvider: boolean;
   readonly onUpdateThreadInteractionMode?: (interactionMode: ProviderInteractionMode) => void;
@@ -960,6 +962,17 @@ function ThreadDetailBody(props: ThreadDetailScreenProps) {
       composerOverlapHeight: composerBottomInset,
     }),
   );
+  const hasBothPendingCards =
+    props.activePendingApproval !== null && props.activePendingUserInput !== null;
+  const approvalComposerReserve = Math.max(0, (composerHeight ?? 60) - composerBottomInset);
+  const pendingApprovalMaxHeight = useDerivedValue(() =>
+    hasBothPendingCards
+      ? Math.max(160, Math.floor((pendingUserInputMaxHeight.value - 12) * 0.45))
+      : Math.max(160, pendingUserInputMaxHeight.value - approvalComposerReserve),
+  );
+  const pendingStackedUserInputMaxHeight = useDerivedValue(() =>
+    Math.max(180, Math.floor((pendingUserInputMaxHeight.value - 12) * 0.55)),
+  );
   // The usage panel stacks with the composer and any approval card, so it gets
   // whatever room they leave below the header. Measured only while it is open
   // so typing in the composer does not re-render the screen.
@@ -1420,6 +1433,8 @@ function ThreadDetailBody(props: ThreadDetailScreenProps) {
               onEndFollowEnabledChange={handleEndFollowEnabledChange}
               skills={selectedProviderSkills}
               onUseArtifactTemplate={handleUseArtifactTemplate}
+              canImplementPlan={props.canOperateThread && !props.activeThreadBusy}
+              onImplementPlan={props.onImplementPlan}
             />
           </RenderErrorBoundary>
         </View>
@@ -1601,6 +1616,8 @@ function ThreadDetailBody(props: ThreadDetailScreenProps) {
                         <PendingApprovalCard
                           canOperateThread={props.canOperateThread}
                           approval={props.activePendingApproval}
+                          pendingCount={props.activePendingApprovals.length}
+                          maxHeight={pendingApprovalMaxHeight}
                           respondingApprovalId={props.respondingApprovalId}
                           onRespond={props.onRespondToApproval}
                         />
@@ -1610,7 +1627,13 @@ function ThreadDetailBody(props: ThreadDetailScreenProps) {
                           environmentId={props.environmentId}
                           canOperateThread={props.canOperateThread}
                           pendingUserInput={props.activePendingUserInput}
-                          maxHeight={pendingUserInputMaxHeight}
+                          pendingCount={props.activePendingUserInputCount ?? 1}
+                          renderInFlow={props.activePendingApproval !== null}
+                          maxHeight={
+                            props.activePendingApproval !== null
+                              ? pendingStackedUserInputMaxHeight
+                              : pendingUserInputMaxHeight
+                          }
                           collapsed={userInputCollapsed}
                           onToggleCollapsed={handleToggleUserInputCollapsed}
                           onStopThread={props.onStopThread}

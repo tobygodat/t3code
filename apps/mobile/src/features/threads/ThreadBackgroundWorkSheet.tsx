@@ -3,10 +3,16 @@ import { StackActions, useNavigation, type StaticScreenProps } from "@react-navi
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   presentPendingBackgroundWork,
+  threadRuntimeHasInterruptibleRun,
   type PendingBackgroundWorkItem,
 } from "@t3tools/client-runtime/state/thread-execution";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  type EnvironmentId,
+  type ThreadId,
+} from "@t3tools/contracts";
 import * as Haptics from "expo-haptics";
+import { useState } from "react";
 import { Platform, Pressable, ScrollView, View } from "react-native";
 import { ScreenStack } from "react-native-screens";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -14,10 +20,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AndroidSheetHeader } from "../../components/ui/AndroidScreenHeader";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
+import { Button } from "../../components/ui/Button";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { NativeStackScreenOptions, nativeHeaderScrollEdgeEffects } from "../../native/StackHeader";
 import { NativeHeader, NativeScreen } from "../../native/ThemedScreenStack";
-import { environmentThreadShells } from "../../state/threads";
+import { useEnvironmentScope } from "../../state/session";
+import { environmentThreadShells, threadEnvironment } from "../../state/threads";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { useAdaptiveWorkspaceLayout } from "../layout/AdaptiveWorkspaceLayout";
 
 const HEADER_SCROLL_EDGE_EFFECTS = nativeHeaderScrollEdgeEffects(Platform.OS, Platform.Version);
@@ -38,7 +47,24 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
   const thread = useAtomValue(
     environmentThreadShells.threadShellAtom(scopeThreadRef(target.environmentId, target.threadId)),
   );
+  const canOperateThread = useEnvironmentScope(target.environmentId, AuthOrchestrationOperateScope);
+  const interruptTurn = useAtomCommand(threadEnvironment.interruptTurn, "thread interrupt");
+  const [stopping, setStopping] = useState(false);
+  const interruptibleRunId = threadRuntimeHasInterruptibleRun(thread?.runtime)
+    ? (thread?.runtime?.activeRunId ?? null)
+    : null;
   const presentation = presentPendingBackgroundWork(thread?.pendingBackgroundTasks ?? []);
+  const handleStop = async () => {
+    if (!canOperateThread || interruptibleRunId === null || stopping) return;
+    setStopping(true);
+    void Haptics.selectionAsync();
+    await interruptTurn({
+      environmentId: target.environmentId,
+      input: { threadId: target.threadId, runId: interruptibleRunId },
+    }).finally(() => {
+      setStopping(false);
+    });
+  };
   const openThread = (threadId: ThreadId) => {
     void Haptics.selectionAsync();
     // A thread replaces the leaf sheet so workspace back navigation still works.
@@ -59,9 +85,22 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
           Nothing running in the background.
         </Text>
       ) : (
-        presentation.items.map((item) => (
-          <BackgroundWorkRow key={item.taskId} item={item} onOpen={openThread} />
-        ))
+        <>
+          {presentation.items.map((item) => (
+            <BackgroundWorkRow key={item.taskId} item={item} onOpen={openThread} />
+          ))}
+          {interruptibleRunId !== null ? (
+            <View className="pt-5">
+              <Button
+                label={stopping ? "Stopping..." : "Stop agent"}
+                tone="danger"
+                fullWidth
+                disabled={!canOperateThread || stopping}
+                onPress={() => void handleStop()}
+              />
+            </View>
+          ) : null}
+        </>
       )}
     </ScrollView>
   );

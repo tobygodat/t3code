@@ -19,6 +19,7 @@ export function ComposerModelControl(props: {
   readonly disabled?: boolean;
   readonly size?: "regular" | "large";
   readonly iconOnly?: boolean;
+  readonly hideSuffix?: boolean;
   readonly onPress: () => void;
 }) {
   const descriptors = resolveProviderOptionDescriptors({
@@ -73,7 +74,7 @@ export function ComposerModelControl(props: {
       label={props.modelOption?.shortName ?? label}
       iconOnly={props.iconOnly}
       suffix={
-        summary ? (
+        summary && !props.hideSuffix ? (
           <Text
             className={
               props.size === "large"

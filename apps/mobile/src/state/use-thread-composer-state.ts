@@ -35,6 +35,7 @@ import {
 import { resolveThreadWorkingStartedAt } from "@t3tools/client-runtime/state/models";
 import { upgradeLegacyContextMessage } from "@t3tools/shared/composerContextLegacy";
 import { restoreAttachmentOnlyBootstrapPrompt } from "@t3tools/shared/composerContextReferences";
+import { buildPlanImplementationPrompt } from "@t3tools/shared/proposedPlanText";
 import { composerContextSendBlockReason, reidentifyComposerContext } from "../lib/composerContext";
 import { uuidv4 } from "../lib/uuid";
 
@@ -733,6 +734,60 @@ export function useThreadComposerState() {
     });
   };
 
+  const onImplementPlan = async (planMarkdown: string): Promise<MessageId | null> => {
+    if (!selectedThreadShell || !selectedThreadKey) {
+      return null;
+    }
+    if (!readEnvironmentScope(selectedThreadShell.environmentId, AuthOrchestrationOperateScope)) {
+      return null;
+    }
+    const thread = selectedThread ?? selectedThreadShell;
+    const draft = getComposerDraftSnapshot(selectedThreadKey);
+    const activeModelSelection = draft.modelSelection ?? thread.modelSelection;
+    const serverConfig = selectedEnvironmentRuntime?.serverConfig ?? null;
+    if (
+      selectedEnvironmentRuntime?.connectionState === "connected" &&
+      isModelSelectionUnavailable(serverConfig, activeModelSelection, thread.projectId)
+    ) {
+      const unavailable = describeUnavailableModelSelection(
+        serverConfig,
+        activeModelSelection,
+        thread.projectId,
+      );
+      Dialog.alert(unavailable.title, unavailable.detail);
+      return null;
+    }
+    updateComposerDraftSettings(selectedThreadKey, {
+      interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
+    });
+    const metadata = makeQueuedMessageMetadata();
+    const messageId = MessageId.make(metadata.messageId);
+    const activeRuntimeMode = draft.runtimeMode ?? thread.runtimeMode;
+    clearThreadComposerError(selectedThreadKey);
+    const queued = await enqueueThreadOutboxMessage({
+      environmentId: selectedThreadShell.environmentId,
+      threadId: selectedThreadShell.id,
+      messageId,
+      commandId: CommandId.make(metadata.commandId),
+      text: buildPlanImplementationPrompt(planMarkdown),
+      attachments: [],
+      modelSelection: activeModelSelection,
+      runtimeMode: activeRuntimeMode,
+      interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
+      createdAt: metadata.createdAt,
+    }).then(
+      () => true,
+      (error: unknown) => {
+        setThreadComposerError(
+          selectedThreadKey,
+          error instanceof Error ? error.message : "Failed to start plan implementation.",
+        );
+        return false;
+      },
+    );
+    return queued ? messageId : null;
+  };
+
   return {
     feedbackSubmissions,
     dismissFeedback,
@@ -767,6 +822,7 @@ export function useThreadComposerState() {
     onNativePasteText,
     onRemoveDraftImage,
     onSendMessage,
+    onImplementPlan,
     onUpdateInteractionMode,
   };
 }

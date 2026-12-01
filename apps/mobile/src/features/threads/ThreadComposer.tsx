@@ -1,5 +1,6 @@
 import { useSidebarWorkspaceTabs } from "../workspace/useSystemWorkspaceTabBar";
 import { Button } from "../../components/ui/Button";
+import { SymbolView } from "../../components/ui/AppSymbol";
 import * as Dialog from "../../components/ui/Dialog";
 import type { ComposerTextPaste } from "../../native/T3ComposerEditor.types";
 import { useAdaptiveWorkspaceLayout } from "../layout/AdaptiveWorkspaceLayout";
@@ -32,7 +33,7 @@ import {
 import { StackActions, useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { ReactNode } from "react";
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
-import { I18nManager, Keyboard, Platform, View, type ViewStyle } from "react-native";
+import { I18nManager, Keyboard, Platform, Pressable, View, type ViewStyle } from "react-native";
 import { composerImageGallery } from "../../lib/composerImageGallery";
 import { filePreviewGallery } from "../../lib/filePreviewGallery";
 import { FilePreviewModal, type FilePreviewSource } from "../../components/FilePreviewModal";
@@ -137,7 +138,7 @@ function collapsedEditorInset(text: ScaledTextRole): number {
   return Math.max(0, Math.round(COLLAPSED_EDITOR_DEFAULT_INSET - shift));
 }
 
-function useCompactComposerEditor(text: ScaledTextRole, value: string) {
+function useCompactComposerEditor(text: ScaledTextRole, value: string, forceExpanded = false) {
   const [contentSize, setContentSize] = useState({ width: 0, height: 0 });
   const [compactWidth, setCompactWidth] = useState(0);
   const contentHeight = contentSize.height;
@@ -154,9 +155,10 @@ function useCompactComposerEditor(text: ScaledTextRole, value: string) {
   // A line that fits the expanded editor may still overflow its compact slot.
   // Compare its measured width too so widening cannot trigger a collapse loop.
   const isExpanded =
-    value.length > 0 &&
-    (contentHeight > text.lineHeight * 1.5 ||
-      (compactWidth > 0 && contentSize.width > compactWidth));
+    forceExpanded ||
+    (value.length > 0 &&
+      (contentHeight > text.lineHeight * 1.5 ||
+        (compactWidth > 0 && contentSize.width > compactWidth)));
   const compactRowHeight = Math.max(44, minimum);
   const isRTL = I18nManager.isRTL;
   const editorStyle = useAnimatedStyle(() => ({
@@ -440,6 +442,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     },
   });
   const disposeSettingsSheetPresentation = useEffectEvent(settingsSheetPresentation.dispose);
+  const openSettings = () => {
+    settingsSheetPresentation.open();
+  };
   const wasExpandedBeforePreviewRef = useRef(false);
   const inFlightThreadIdsRef = useRef(new Set<string>());
 
@@ -557,6 +562,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       selectedProviderStatus?.showInteractionModeToggle === false
         ? undefined
         : props.onUpdateInteractionMode,
+    onOpenModelSettings: openSettings,
     offersUsageLimits: usageLimitsOffered,
     onUsageLimits:
       usageLimitsOffered && draftAttachments.length === 0 ? openUsageLimits : undefined,
@@ -585,7 +591,11 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const surfacePaddingVertical = usesLargeControls ? 9 : floatingSidebarComposer ? 6 : 2;
   const [compactRowWidth, setCompactRowWidth] = useState(0);
   const compactAttachmentLimit = compactRowWidth >= 500 ? 3 : 1;
-  const compactEditor = useCompactComposerEditor(bodyText, draftMessage);
+  const compactEditor = useCompactComposerEditor(
+    bodyText,
+    draftMessage,
+    isVoiceInputPresented && draftMessage.length > 0,
+  );
   const showsCompactDictation = isVoiceInputPresented;
   const isToolbarVisible = isVoiceInputPresented;
   const hasEditingAttachments =
@@ -668,6 +678,11 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       pendingNativeImagePasteCountRef.current > 0
     )
       return;
+    if (draftMessage.trim() === "/model" && draftAttachments.length === 0) {
+      onChangeDraftMessage("");
+      openSettings();
+      return;
+    }
     if (usageLimitsOffered && isUsageLimitsCommand(draftMessage) && draftAttachments.length === 0) {
       if (openUsageLimits()) onChangeDraftMessage("");
       return;
@@ -718,9 +733,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         option.selection.instanceId === currentModelSelection.instanceId &&
         option.selection.model === currentModelSelection.model,
     ) ?? null;
-  const openSettings = () => {
-    settingsSheetPresentation.open();
-  };
 
   useFocusEffect(() => {
     if (!settingsRoutePresentedRef.current) {
@@ -798,7 +810,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         reportedSelection={props.reportedModelSelection}
         prompt={draftMessage}
         surfaceColor={composerPanel}
-        iconOnly={!compactEditor.isExpanded}
+        iconOnly={
+          !compactEditor.isExpanded && (draftMessage.length > 0 || stripAttachments.length > 0)
+        }
+        hideSuffix={!compactEditor.isExpanded}
         onPress={openSettings}
       />
     </View>
@@ -829,6 +844,43 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         style={{ maxWidth: props.contentMaxWidth }}
       >
         {props.draftControls}
+        {props.selectedThread.interactionMode === "plan" &&
+        selectedProviderStatus?.showInteractionModeToggle !== false ? (
+          <View className="mb-1.5 flex-row items-center">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                props.onUpdateInteractionMode
+                  ? "Plan mode active, tap to switch back to default mode"
+                  : "Plan mode active, open thread settings"
+              }
+              onPress={() => {
+                if (props.onUpdateInteractionMode) {
+                  props.onUpdateInteractionMode("default");
+                } else {
+                  openSettings();
+                }
+              }}
+              className="flex-row items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 active:opacity-70"
+            >
+              <SymbolView
+                name="doc.text"
+                size={12}
+                tintColorClassName="accent-primary"
+                type="monochrome"
+              />
+              <Text className="font-t3-medium text-xs text-primary">Plan mode</Text>
+              {props.onUpdateInteractionMode ? (
+                <SymbolView
+                  name="xmark"
+                  size={10}
+                  tintColorClassName="accent-primary"
+                  type="monochrome"
+                />
+              ) : null}
+            </Pressable>
+          </View>
+        ) : null}
         {!isSubmissionLocked &&
         composerMenu.trigger &&
         (composerMenu.items.length > 0 || composerMenu.trigger.kind === "pull-request") ? (
@@ -881,7 +933,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             paddingVertical: surfacePaddingVertical,
           }}
         >
-          {isExpanded ? editingAttachments : null}
+          {isExpanded || (queuedEdit !== null && queuedEdit.existingAttachments.length > 0)
+            ? editingAttachments
+            : null}
           <View
             onLayout={(event) => {
               compactEditor.onRowLayout(event);
@@ -929,11 +983,16 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     />
                   ))}
                   {stripAttachments.length > compactAttachmentLimit ? (
-                    <View className="size-[30px] items-center justify-center rounded-lg bg-subtle-strong">
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Show ${stripAttachments.length - compactAttachmentLimit} more attachment${stripAttachments.length - compactAttachmentLimit === 1 ? "" : "s"}`}
+                      onPress={() => inputRef.current?.focus()}
+                      className="size-[30px] items-center justify-center rounded-lg bg-subtle-strong active:opacity-70"
+                    >
                       <Text className="text-foreground-muted text-2xs font-t3-bold">
                         +{stripAttachments.length - compactAttachmentLimit}
                       </Text>
-                    </View>
+                    </Pressable>
                   ) : null}
                 </View>
               ) : null}
@@ -983,7 +1042,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             <Animated.View
               style={[
                 compactEditor.editorStyle,
-                showsCompactDictation ? { display: "none" } : undefined,
+                showsCompactDictation && !compactEditor.isExpanded
+                  ? { display: "none" }
+                  : undefined,
               ]}
             >
               <ComposerEditor

@@ -20,13 +20,27 @@ export function ProposedPlanCard(props: {
   readonly workspaceRoot: string | null | undefined;
   readonly markdown: string;
   readonly renderMarkdown: (text: string) => ReactNode;
+  readonly canImplement?: boolean | undefined;
+  readonly onImplementPlan?: ((markdown: string) => Promise<unknown>) | undefined;
 }) {
   const canWrite = useAtomValue(projectEnvironment.writeFile.permissionAtom(props.environmentId));
   const writeFile = useAtomCommand(projectEnvironment.writeFile, { reportFailure: false });
   const inFlight = useRef(false);
+  const implementInFlight = useRef(false);
   const [saving, setSaving] = useState(false);
+  const [implementing, setImplementing] = useState(false);
   const [lastPath, setLastPath] = useState("plan.md");
   const contents = `${props.markdown.trimEnd()}\n`;
+
+  const implement = async () => {
+    if (!props.onImplementPlan || props.canImplement === false || implementInFlight.current) return;
+    implementInFlight.current = true;
+    setImplementing(true);
+    await props.onImplementPlan(props.markdown).finally(() => {
+      implementInFlight.current = false;
+      setImplementing(false);
+    });
+  };
 
   const save = async (path: string) => {
     const relativePath = path.trim();
@@ -62,7 +76,15 @@ export function ProposedPlanCard(props: {
         <CopyTextButton accessibilityLabel="Copy plan" text={contents} />
       </View>
       {props.renderMarkdown(stripDisplayedPlanMarkdown(props.markdown))}
-      <View className="flex-row">
+      <View className="flex-row flex-wrap gap-2">
+        {props.onImplementPlan ? (
+          <Button
+            label={implementing ? "Starting..." : "Implement plan"}
+            tone="primary"
+            disabled={props.canImplement === false || implementing}
+            onPress={() => void implement()}
+          />
+        ) : null}
         <Button
           label={saving ? "Saving..." : "Save to workspace"}
           tone="secondary"

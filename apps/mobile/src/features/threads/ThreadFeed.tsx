@@ -372,6 +372,8 @@ export interface ThreadFeedProps {
   readonly onEndFollowEnabledChange?: (enabled: boolean) => void;
   readonly skills?: ReadonlyArray<SelectableMarkdownSkill>;
   readonly onUseArtifactTemplate?: (template: CodexArtifactTemplate) => void;
+  readonly canImplementPlan?: boolean | undefined;
+  readonly onImplementPlan?: ((markdown: string) => Promise<unknown>) | undefined;
 }
 
 async function waitForThreadShell(
@@ -1619,6 +1621,8 @@ function renderFeedEntry(
     readonly threadTitle: string;
     readonly workflowOpening: WorkflowOpening | null;
     readonly userMessageGrouping: GroupedThreadFeedRow["userMessageGrouping"];
+    readonly canImplementPlan?: boolean | undefined;
+    readonly onImplementPlan?: ((markdown: string) => Promise<unknown>) | undefined;
   },
 ) {
   const entry = info.item;
@@ -2233,6 +2237,8 @@ function renderFeedEntry(
       continuesWorkLog={entry.continuesWorkLog}
       environmentId={props.environmentId}
       workspaceRoot={props.workspaceRoot}
+      canImplementPlan={props.canImplementPlan}
+      onImplementPlan={props.onImplementPlan}
       anchorKey={entry.id}
       copiedRowId={props.copiedRowId}
       expandedRows={props.expandedWorkRows}
@@ -3555,6 +3561,8 @@ export const ThreadFeed = memo(function ThreadFeed({
             skills: props.skills,
             workspaceRoot: props.workspaceRoot,
             workflowOpening,
+            canImplementPlan: props.canImplementPlan,
+            onImplementPlan: props.onImplementPlan,
           })}
           {props.worktreeSetup && info.index === setupAnchorIndex ? (
             <WorktreeSetupCard key={props.threadId} {...props.worktreeSetup} />
@@ -3656,7 +3664,7 @@ export const ThreadFeed = memo(function ThreadFeed({
             onItemSizeChanged={handleItemSizeChanged}
             drawDistance={500}
             keyboardShouldPersistTaps="always"
-            keyboardDismissMode="none"
+            keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
             keyboardLiftBehavior="whenAtEnd"
             // Seed viewport size to skip programmatic attach-time positioning, which races UIKit's adjustedContentInset.
             {...(viewportHeight > 0 && viewportWidth > 0

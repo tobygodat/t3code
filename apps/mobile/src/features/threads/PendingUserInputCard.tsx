@@ -34,6 +34,8 @@ export interface PendingUserInputCardProps {
   readonly environmentId: EnvironmentId;
   readonly canOperateThread: boolean;
   readonly pendingUserInput: PendingUserInput;
+  readonly pendingCount?: number;
+  readonly renderInFlow?: boolean;
   readonly maxHeight: DerivedValue<number>;
   readonly collapsed: boolean;
   readonly onToggleCollapsed: () => void;
@@ -76,6 +78,8 @@ function QuestionText(props: { readonly markdown: string; readonly environmentId
 
 export function PendingUserInputCard(props: PendingUserInputCardProps) {
   const questionCount = props.pendingUserInput.questions.length;
+  const pendingCount = props.pendingCount ?? 1;
+  const expandedCardIsOverlay = EXPANDED_CARD_IS_OVERLAY && props.renderInFlow !== true;
   const canRespond = props.pendingUserInput.responseCapability !== "not_resumable";
   const isResponding = props.respondingUserInputId === props.pendingUserInput.requestId;
   const responseDisabled = !canRespond || isResponding;
@@ -114,8 +118,8 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
   const overlayHeightStyle = useAnimatedStyle(() => ({ height: maxHeight.value }));
 
   // Keep the iOS card mounted so expansion starts on the UI thread without waiting for React layout.
-  const renderCard = EXPANDED_CARD_IS_OVERLAY || !props.collapsed;
-  const showBar = props.collapsed || EXPANDED_CARD_IS_OVERLAY;
+  const renderCard = expandedCardIsOverlay || !props.collapsed;
+  const showBar = props.collapsed || expandedCardIsOverlay;
   const bar = showBar ? (
     <View
       onLayout={handleBarLayout}
@@ -135,6 +139,9 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
         <Text className="font-t3-bold text-2xs uppercase tracking-[1.1px] text-foreground-secondary">
           User input needed
         </Text>
+        {pendingCount > 1 ? (
+          <Text className="font-sans text-xs text-foreground-muted">1 of {pendingCount}</Text>
+        ) : null}
         <Text className="font-sans text-xs text-foreground-muted">
           {questionCount} question{questionCount === 1 ? "" : "s"}
         </Text>
@@ -165,39 +172,59 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
       accessibilityElementsHidden={props.collapsed}
       importantForAccessibility={props.collapsed ? "no-hide-descendants" : "auto"}
       entering={
-        EXPANDED_CARD_IS_OVERLAY
+        expandedCardIsOverlay
           ? undefined
           : FadeInUp.duration(USER_INPUT_TOGGLE_DURATION_MS).easing(Easing.out(Easing.cubic))
       }
       exiting={
-        EXPANDED_CARD_IS_OVERLAY
+        expandedCardIsOverlay
           ? undefined
           : FadeOutDown.duration(USER_INPUT_TOGGLE_DURATION_MS).easing(Easing.out(Easing.cubic))
       }
       className="overflow-hidden gap-2.5 rounded-[20px] border border-border bg-card-alt p-4"
-      style={EXPANDED_CARD_IS_OVERLAY ? cardAnimatedStyle : cardMaxHeightStyle}
+      style={expandedCardIsOverlay ? cardAnimatedStyle : cardMaxHeightStyle}
     >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Collapse user input"
-        onPress={props.onToggleCollapsed}
-        className="flex-row items-start gap-2"
-      >
-        <View className="flex-1 gap-2.5">
-          <Text className="font-t3-bold text-2xs uppercase tracking-[1.1px] text-foreground-secondary">
-            User input needed
-          </Text>
+      <View className="flex-row items-start gap-2">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Collapse user input"
+          onPress={props.onToggleCollapsed}
+          className="flex-1 gap-1.5"
+        >
+          <View className="flex-row items-center gap-2">
+            <Text className="font-t3-bold text-2xs uppercase tracking-[1.1px] text-foreground-secondary">
+              User input needed
+            </Text>
+            {pendingCount > 1 ? (
+              <Text className="font-sans text-xs text-foreground-muted">1 of {pendingCount}</Text>
+            ) : null}
+          </View>
           <Text className="font-t3-bold text-lg text-foreground">Fill in the pending answers</Text>
-        </View>
-        <View className="h-8 w-8 items-center justify-center rounded-full bg-subtle-strong">
+        </Pressable>
+        {props.onStopThread ? (
+          <ControlPill
+            accessibilityLabel="Stop"
+            icon="stop.fill"
+            variant="danger"
+            className="h-8 w-8"
+            disabled={!props.canOperateThread}
+            onPress={props.onStopThread}
+          />
+        ) : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Collapse user input"
+          onPress={props.onToggleCollapsed}
+          className="h-8 w-8 items-center justify-center rounded-full bg-subtle-strong active:opacity-70"
+        >
           <SymbolView
             name="chevron.down"
             size={13}
             tintColorClassName={"accent-icon-subtle"}
             type="monochrome"
           />
-        </View>
-      </Pressable>
+        </Pressable>
+      </View>
       <ScrollView
         bounces={false}
         className="min-h-0"
@@ -293,7 +320,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
         <Button
           label="Dismiss without answering"
           tone="text"
-          disabled={isResponding}
+          disabled={!props.canOperateThread || isResponding}
           onPress={() => void props.onDismiss()}
         />
       ) : null}
@@ -307,7 +334,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
   return (
     <View className="relative">
       {bar}
-      {EXPANDED_CARD_IS_OVERLAY ? (
+      {expandedCardIsOverlay ? (
         <Animated.View
           pointerEvents={props.collapsed ? "none" : "box-none"}
           className="absolute inset-x-0 bottom-0 justify-end overflow-hidden"
