@@ -132,6 +132,16 @@
         "@t3tools/mobile-terminal-native",
       ],
     },
+    "apps/mobile-nitro": {
+      // tsconfig paths substitute these for Expo packages imported by shared apps/mobile sources.
+      "entry": ["src/index.tsx!", "src/platform/*.ts!"],
+      // The extended NitroUI tsconfig selects the react-jsx runtime, which knip doesn't follow.
+      "ignoreDependencies": ["react", "@types/react"],
+    },
+    "apps/mobile-nitro/Modules/*": {
+      // Nitrogen discovers HybridObject specifications by filename.
+      "entry": ["src/*.nitro.ts!"],
+    },
     "apps/mobile/modules/t3-highlights": {
       // Nitrogen discovers HybridObject specifications by filename.
       "entry": ["src/*.nitro.ts!"],

@@ -1,0 +1,13 @@
+{
+  "extends": ["nitro-ui-cli/tsconfig.json", "../../tsconfig.effect.json"],
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    // The bundler applies these to every module, so shared apps/mobile sources get NitroUI implementations.
+    "paths": {
+      "expo-crypto": ["./src/platform/expo-crypto.ts"]
+    }
+  },
+  "include": ["src"]
+}

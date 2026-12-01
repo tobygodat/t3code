@@ -1,0 +1,12 @@
+{
+  "environment": "bare",
+  "cxxNamespace": ["app", "crypto"],
+  "apple": {
+    "moduleName": "Crypto"
+  },
+  "android": {
+    "namespace": ["app", "crypto"],
+    "cxxLibName": "Crypto"
+  },
+  "ignorePaths": ["**/node_modules", "**/.build", "**/.swiftpm"]
+}

@@ -1,0 +1,73 @@
+diff --git a/src/appResolve.ts b/src/appResolve.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..fed772a1248986636e35128917c36d5e36c14eb4
+--- /dev/null
++++ b/src/appResolve.ts
+@@ -0,0 +1,17 @@
++import { existsSync } from 'node:fs'
++import { dirname, join, resolve } from 'node:path'
++import type { InputOptions } from 'rolldown'
++import type { BundlePlatform } from './inlinePlatform'
++
++const sourceExtensions = ['.tsx', '.ts', '.jsx', '.js', '.mjs', '.cjs', '.json']
++
++// Lets an app share React Native sources: the app's tsconfig `paths` apply to every module in the
++// graph, and `.ios`/`.android`/`.native` files win over the plain file for the target platform.
++export function appResolve(entry: string, platform: BundlePlatform | undefined): Pick<InputOptions, 'tsconfig'> & { extensions?: string[] } {
++  const tsconfig = join(dirname(dirname(resolve(entry))), 'tsconfig.json')
++  const platformExtensions = platform === undefined ? [] : [platform, 'native'].flatMap((suffix) => sourceExtensions.slice(0, 4).map((extension) => `.${suffix}${extension}`))
++  return {
++    ...(existsSync(tsconfig) ? { tsconfig } : {}),
++    ...(platform === undefined ? {} : { extensions: [...platformExtensions, ...sourceExtensions] }),
++  }
++}
+diff --git a/src/buildOptions.ts b/src/buildOptions.ts
+index 4c7090596b7ac9e6f7d56b2109be65dc8a524ad1..b6ae3d5f30c9122779a630717eb30513a5044bfa 100644
+--- a/src/buildOptions.ts
++++ b/src/buildOptions.ts
+@@ -5,18 +5,22 @@ import { nativeAssets } from './nativeAssets'
+ import { optimizeNitroReexports } from './optimizeNitroReexports'
+ import { reactCompiler } from './reactCompiler'
+ import { removeRuntimeImports } from './removeRuntimeImports'
++import { appResolve } from './appResolve'
+ 
+ export function buildOptions(entry: string, options: BundleOptions): RolldownOptions {
+   const mode = options.mode ?? 'development'
+   const assets = nativeAssets(entry, { assetCatalog: options.assetCatalog, androidAssetsDirectory: options.androidAssetsDirectory })
+   const plugins = options.platform === undefined ? [assets, optimizeNitroReexports()] : [inlinePlatform(options.platform), assets, optimizeNitroReexports()]
+   const compiler = options.reactCompiler === false ? [] : [reactCompiler()]
++  const { tsconfig, extensions } = appResolve(entry, options.platform)
+   return {
+     input: entry,
+     plugins: [...compiler, ...plugins, removeRuntimeImports()],
+     platform: 'neutral',
++    tsconfig,
+     resolve: {
+       mainFields: ['module', 'main'],
++      extensions,
+     },
+     transform: {
+       // Selects React's development or production build.
+diff --git a/src/dev.ts b/src/dev.ts
+index 7628312c03e7dc44cde53bda8f23678b2960ab02..4019de849c80e323ad001edc4389967a556b9ac8 100644
+--- a/src/dev.ts
++++ b/src/dev.ts
+@@ -4,6 +4,7 @@ import { dev, type DevEngine } from 'rolldown/experimental'
+ import launchEditor from 'launch-editor'
+ import { bundleDevClient } from './bundle'
+ import { inlinePlatform, type BundlePlatform } from './inlinePlatform'
++import { appResolve } from './appResolve'
+ import { nativeAssets, type DevServerAssets } from './nativeAssets'
+ import { optimizeNitroReexports } from './optimizeNitroReexports'
+ import { reactCompiler } from './reactCompiler'
+@@ -67,8 +68,10 @@ const startEngine = async (platform: BundlePlatform, bundle: BundleState) => {
+     // The React Compiler runs before refreshPlugin, so Fast Refresh registers the compiled components.
+     plugins: [clientRuntime, inlinePlatform(platform), nativeAssets(entry, { devServer: assets }), optimizeNitroReexports(), ...compiler, refreshPlugin],
+     platform: 'neutral',
++    tsconfig: appResolve(entry, platform).tsconfig,
+     resolve: {
+       mainFields: ['module', 'main'],
++      extensions: appResolve(entry, platform).extensions,
+     },
+     onLog(level, log, handler) {
+       // Rolldown would otherwise turn it into a missing global at runtime.
