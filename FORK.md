@@ -2,6 +2,14 @@
 
 This is Toby's fork of [pingdotgg/t3code](https://github.com/pingdotgg/t3code), kept for UI changes. Upstream features keep flowing in; the fork's own commits sit on top.
 
+## For agents
+
+- Read upstream's `AGENTS.md` for how the codebase works, then this file, then the Linear issue. `CLAUDE.md` loads both files; other agents should read this one by hand.
+- Work is tracked in the Linear project [mobile-fork](https://linear.app/tobygodat/project/mobile-fork-5a9ef31a7de7) (team TOB). Put the issue ID in the branch name and at the end of the PR title. Research and plans go on the [Notion page](https://app.notion.com/p/429935c51fac8113bd7fe95550dcbb4a).
+- Fork-only docs: [PRODUCT.md](PRODUCT.md), [DESIGN.md](DESIGN.md) and the decisions in [docs/adr/](docs/adr/). The code map is upstream's [docs/internals/overview.md](docs/internals/overview.md).
+- Before a PR, `vp run check:changed` must pass.
+- For a UI change, drive it in a real client (upstream's `test-t3-app` or `test-t3-mobile` skill, or `agent-browser` against `vp run dev`): the default dark theme, each switch in Settings > Appearance > Customize, and the composer and sidebar. Attach before/after captures.
+
 ## Branches and remotes
 
 - `origin` is `tobygodat/t3code`. `upstream` is `pingdotgg/t3code`, fetching only `main`.
