@@ -1,3 +1,4 @@
+import { GlassView } from "expo-glass-effect";
 import { useRef, useState, type ReactNode } from "react";
 import { I18nManager, Platform, type ViewStyle } from "react-native";
 import Animated, {
@@ -14,7 +15,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAdaptiveWorkspaceLayout } from "../features/layout/AdaptiveWorkspaceLayout";
 import { useSidebarWorkspaceTabs } from "../features/layout/workspace/useSystemWorkspaceTabBar";
-import { useAndroidFloatingTabs } from "../features/settings/appearance/AppearancePreferencesProvider";
+import {
+  useAndroidFloatingTabs,
+  useAppearancePreferences,
+} from "../features/settings/appearance/AppearancePreferencesProvider";
 import { compactEditorInsets } from "../features/threads/compactEditorInsets";
 import {
   useDeviceType,
@@ -24,6 +28,7 @@ import {
 import type { ScaledTextRole } from "../features/settings/appearance/useScaledTextRole";
 import { MOBILE_TYPOGRAPHY } from "../lib/typography";
 import { useUniwindTheme } from "../lib/useUniwindTheme";
+import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../native/native-glass";
 import { GlassSurface } from "./ui/GlassSurface";
 
 const COLLAPSED_EDITOR_DEFAULT_INSET = 6;
@@ -40,9 +45,9 @@ function collapsedEditorInset(text: ScaledTextRole): number {
   return Math.max(0, Math.round(COLLAPSED_EDITOR_DEFAULT_INSET - shift));
 }
 
-const EXPANDED_EDITOR_INSET = 14;
-// Room under the expanded editor for the toolbar row.
-const EXPANDED_EDITOR_BOTTOM = 52;
+const EXPANDED_EDITOR_INSET = 16;
+// Room under the expanded editor for the bottom utility row.
+const EXPANDED_EDITOR_BOTTOM = 46;
 
 export function useCompactComposerEditor(text: ScaledTextRole, value: string, animate: boolean) {
   const [contentHeight, setContentHeight] = useState(0);
@@ -176,6 +181,7 @@ export const INLINE_EDITOR_MIN_WIDTH = "40%";
 const INLINE_EDITOR_HEIGHT = 36;
 
 const AnimatedGlassSurface = Animated.createAnimatedComponent(GlassSurface);
+const AnimatedGlassView = Animated.createAnimatedComponent(GlassView);
 
 export function ComposerSurface(props: {
   readonly children: ReactNode;
@@ -184,6 +190,8 @@ export function ComposerSurface(props: {
   readonly tone?: "warning";
 }) {
   const colors = useUniwindTheme();
+  const { themeAppearance } = useAppearancePreferences();
+  const isDark = themeAppearance === "dark";
   const targetBorderRadius =
     typeof props.style.borderRadius === "number" ? props.style.borderRadius : 0;
   const shouldAnimate = props.animateLayout !== false && Platform.OS !== "android";
@@ -202,32 +210,38 @@ export function ComposerSurface(props: {
   }));
   const layoutTransition = shouldAnimate ? COMPOSER_LAYOUT_TRANSITION : undefined;
 
-  // Animate every native frame or glass and content jump to final height inside the clip.
-  return (
+  const surfaceBody = (
     <Animated.View
-      className={
-        Platform.OS === "android" ? undefined : "shadow-[0_6px_28px] shadow-adaptive-black-a15-a35"
-      }
       layout={layoutTransition}
       style={[
         animatedShapeStyle,
-        {
-          overflow: "hidden",
-        },
+        // Keep Liquid Glass unclipped so UIKit's specular rim matches the adjacent + orb.
+        NATIVE_LIQUID_GLASS_SUPPORTED ? undefined : { overflow: "hidden" },
       ]}
     >
-      <AnimatedGlassSurface
-        chrome="none"
-        fallbackColor={colors["--color-composer-surface"]}
-        fallbackClassName="border border-composer-border"
-        glassEffectStyle="regular"
-        pointerEvents="none"
-        tintColor="transparent"
-        layout={layoutTransition}
-        style={[{ position: "absolute", inset: 0 }, animatedShapeStyle]}
-      >
-        {null}
-      </AnimatedGlassSurface>
+      {NATIVE_LIQUID_GLASS_SUPPORTED ? (
+        <AnimatedGlassView
+          glassEffectStyle="regular"
+          isInteractive
+          colorScheme={isDark ? "dark" : "light"}
+          pointerEvents="none"
+          layout={layoutTransition}
+          style={[{ position: "absolute", inset: 0 }, animatedShapeStyle]}
+        />
+      ) : (
+        <AnimatedGlassSurface
+          chrome="none"
+          fallbackColor={colors["--color-composer-surface"]}
+          fallbackClassName="border border-composer-border"
+          glassEffectStyle="regular"
+          pointerEvents="none"
+          tintColor={null}
+          layout={layoutTransition}
+          style={[{ position: "absolute", inset: 0 }, animatedShapeStyle]}
+        >
+          {null}
+        </AnimatedGlassSurface>
+      )}
       <Animated.View
         collapsable={false}
         className={props.tone === "warning" ? "bg-warning" : undefined}
@@ -236,6 +250,22 @@ export function ComposerSurface(props: {
       >
         {props.children}
       </Animated.View>
+    </Animated.View>
+  );
+
+  // Native iOS 26+ Liquid Glass renders its own specular edge and depth; only older iOS needs
+  // a drop shadow, placed outside overflow: "hidden" so UIKit does not clip it.
+  if (Platform.OS === "android" || NATIVE_LIQUID_GLASS_SUPPORTED) {
+    return surfaceBody;
+  }
+
+  return (
+    <Animated.View
+      className="shadow-[0_6px_22px] shadow-adaptive-black-a15-a35"
+      layout={layoutTransition}
+      style={animatedShapeStyle}
+    >
+      {surfaceBody}
     </Animated.View>
   );
 }
@@ -253,8 +283,8 @@ export function useComposerChrome() {
   return {
     usesLargeControls,
     controlSize: usesLargeControls ? ("large" as const) : ("regular" as const),
-    borderRadius: usesLargeControls ? 31 : 27,
-    paddingVertical: usesLargeControls ? 9 : floatingSidebarComposer ? 6 : 2,
+    borderRadius: usesLargeControls ? 27 : 23,
+    paddingVertical: usesLargeControls ? 5 : floatingSidebarComposer ? 4 : 1,
   };
 }
 

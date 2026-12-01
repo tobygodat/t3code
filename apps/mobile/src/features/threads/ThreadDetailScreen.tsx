@@ -146,7 +146,7 @@ import {
 } from "../../state/use-composer-drafts";
 import { assistantCitationDraftWithinLimit } from "../../lib/composerContext";
 import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
-import type { AssistantCitation } from "@t3tools/contracts";
+import type { AssistantCitation, ProviderInteractionMode } from "@t3tools/contracts";
 import { RenderErrorBoundary, RenderFailureView } from "../../components/RenderErrorBoundary";
 import {
   ANDROID_READING_MAX_WIDTH,
@@ -279,6 +279,7 @@ export interface ThreadDetailScreenProps {
   readonly activePendingApprovals: ReadonlyArray<PendingApproval>;
   readonly respondingApprovalId: RuntimeRequestId | null;
   readonly activePendingUserInput: PendingUserInput | null;
+  readonly activePendingUserInputCount?: number;
   readonly activePendingUserInputDrafts: Record<string, PendingUserInputDraftAnswer>;
   readonly activePendingUserInputAnswers: Record<string, string | ReadonlyArray<string>> | null;
   readonly respondingUserInputId: RuntimeRequestId | null;
@@ -324,6 +325,8 @@ export interface ThreadDetailScreenProps {
   ) => Promise<MessageId | null>;
   /** Queues a standalone text command, such as `/goal clear`, without touching the draft. */
   readonly onSendCommand: (text: string) => Promise<MessageId | null>;
+  readonly onImplementPlan?: (planMarkdown: string) => Promise<MessageId | null>;
+  readonly onUpdateThreadInteractionMode?: (interactionMode: ProviderInteractionMode) => void;
   readonly onReconnectEnvironment: () => void;
   readonly canSwitchThreadProvider: boolean;
   readonly onRespondToApproval: ApprovalResponder;
@@ -1629,6 +1632,8 @@ function ThreadDetailBody(
                   skills={selectedProviderSkills}
                   onCiteAssistantText={canCiteAssistantText ? handleCiteAssistantText : undefined}
                   onUseArtifactTemplate={handleUseArtifactTemplate}
+                  canImplementPlan={props.canOperateThread && !props.activeThreadBusy}
+                  onImplementPlan={props.onImplementPlan}
                 />
               </ColumnWidth>
             </WorkspaceMutationIdProvider>
@@ -1888,6 +1893,7 @@ function ThreadDetailBody(
                             <PendingApprovalCard
                               canOperateThread={props.canOperateThread}
                               approval={props.activePendingApproval}
+                              pendingCount={props.activePendingApprovals.length}
                               respondingApprovalId={props.respondingApprovalId}
                               onRespond={props.onRespondToApproval}
                             />
@@ -1900,6 +1906,8 @@ function ThreadDetailBody(
                             workspaceRoot={props.threadCwd}
                             canOperateThread={props.canOperateThread}
                             pendingUserInput={props.activePendingUserInput}
+                            pendingCount={props.activePendingUserInputCount ?? 1}
+                            renderInFlow={props.activePendingApproval !== null}
                             maxHeight={pendingUserInputMaxHeight}
                             collapsed={userInputCollapsed}
                             onToggleCollapsed={handleToggleUserInputCollapsed}
@@ -2051,6 +2059,7 @@ function ThreadDetailBody(
                         onStopThread={props.onStopThread}
                         onResumeQueue={props.onResumeQueue}
                         onSendMessage={handleSendMessage}
+                        onUpdateInteractionMode={props.onUpdateThreadInteractionMode}
                         onShowUsageLimits={showUsageLimits}
                         canSwitchProvider={props.canSwitchThreadProvider}
                         onHeightChange={handleComposerHeightChange}

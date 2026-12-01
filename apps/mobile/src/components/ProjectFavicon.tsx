@@ -132,7 +132,11 @@ function FallbackProjectFavicon(props: {
   );
 }
 
-function ProjectIconGlyphView(props: { readonly glyph: ProjectIconGlyph; readonly size: number }) {
+function ProjectIconGlyphView(props: {
+  readonly glyph: ProjectIconGlyph;
+  readonly size: number;
+  readonly neutral?: boolean;
+}) {
   const { glyph, size } = props;
   if (glyph.kind === "emoji") {
     return (
@@ -152,14 +156,16 @@ function ProjectIconGlyphView(props: { readonly glyph: ProjectIconGlyph; readonl
     );
   }
 
-  const colors = projectIconColorClassNames(glyph.color);
+  const colors = props.neutral
+    ? { background: "bg-foreground/[0.07]", text: "text-foreground-secondary" }
+    : projectIconColorClassNames(glyph.color);
   return (
     <View
       className={colors.background}
       style={{
         width: size,
         height: size,
-        borderRadius: size * 0.25,
+        borderRadius: size * 0.28,
         alignItems: "center",
         justifyContent: "center",
       }}
@@ -169,8 +175,8 @@ function ProjectIconGlyphView(props: { readonly glyph: ProjectIconGlyph; readonl
         numberOfLines={1}
         className={`font-mono ${colors.text}`}
         style={{
-          fontWeight: "700",
-          fontSize: size * (countGlyphs(glyph.text) === 1 ? 0.6 : 0.515625),
+          fontWeight: "600",
+          fontSize: size * (countGlyphs(glyph.text) === 1 ? 0.56 : 0.48),
           lineHeight: size,
           textAlign: "center",
           includeFontPadding: false,
@@ -228,7 +234,7 @@ function ProjectFaviconImage(props: {
       }}
     >
       {showImage ? null : fallbackGlyph ? (
-        <ProjectIconGlyphView glyph={fallbackGlyph} size={props.size} />
+        <ProjectIconGlyphView glyph={fallbackGlyph} size={props.size} neutral />
       ) : (
         <SymbolView
           name={{ ios: "folder.fill", android: props.open ? "folder_open" : "folder" }}

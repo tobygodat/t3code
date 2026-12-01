@@ -368,39 +368,33 @@ function ThreadListV2Section(props: {
   const snoozed = props.tone === "snoozed";
   const sidebarPane = props.pane === "sidebar";
   const className = cn(
-    "mb-1.5 mt-4 flex-row items-center gap-2.5",
-    props.pane === "sidebar" ? "px-3" : "px-5",
+    "mb-1 mt-5 flex-row items-center gap-1.5",
+    props.pane === "sidebar" ? "px-3" : "px-4",
   );
   const content = (
     <>
       <Text
         className={cn(
-          "text-xs font-t3-medium",
+          "text-[13px] font-t3-medium tracking-[-0.1px]",
           sidebarPane
             ? "text-drawer-foreground-muted"
             : snoozed
               ? "text-foreground-secondary"
-              : "text-foreground-tertiary",
+              : "text-foreground-muted",
         )}
       >
         {props.label}
       </Text>
-      <View
-        className={cn(
-          "h-px flex-1",
-          snoozed ? "bg-primary/20" : sidebarPane ? "bg-drawer-border" : "bg-border",
-        )}
-      />
       {props.disclosure ? (
         <SymbolView
           name="chevron.down"
-          size={10}
+          size={9.5}
           tintColorClassName={
             sidebarPane
               ? "accent-drawer-foreground-muted"
               : snoozed
                 ? "accent-icon-muted"
-                : "accent-foreground-muted"
+                : "accent-foreground-tertiary"
           }
           type="monochrome"
           style={{ transform: [{ rotate: props.disclosure.expanded ? "180deg" : "0deg" }] }}
@@ -537,14 +531,14 @@ export const ThreadListV2ShowMoreRow = memo(function ThreadListV2ShowMoreRow(pro
       }
       disabled={props.state === "loading"}
       onPress={props.onPress}
-      className="mx-4 mt-2 items-center rounded-lg border border-dashed border-border py-2.5"
-      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+      className="mt-3 self-center rounded-full bg-subtle px-5 py-2.5"
+      style={({ pressed }) => ({ opacity: pressed ? 0.65 : 1 })}
     >
       <Text
         className={
           props.pane === "sidebar"
-            ? "text-xs font-t3-medium text-drawer-foreground-muted"
-            : "text-xs font-t3-medium text-foreground-muted"
+            ? "text-[13px] font-t3-medium text-drawer-foreground-muted"
+            : "text-[13px] font-t3-medium text-foreground-muted"
         }
       >
         {label}
@@ -1516,7 +1510,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     environmentId: thread.environmentId,
     title: thread.title,
     titleClassName: cn(
-      "text-base",
+      "text-[15.5px] leading-[21px] tracking-[-0.2px]",
       !recede && "font-t3-medium",
       selected ? selectedThreadRowColors.foregroundClassName : rowAppearance.foregroundClassName,
       isRegeneratingTitle && "opacity-55",
@@ -1711,7 +1705,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
           <View className="min-w-0 flex-1">
             <Text
               className={cn(
-                "text-base",
+                "text-[15px] tracking-[-0.15px]",
                 selected
                   ? selectedThreadRowColors.foregroundClassName
                   : rowAppearance.mutedForegroundClassName,
@@ -1747,7 +1741,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
           {props.hasQueuedMessages ? <QueuedMessageIcon selected={selected} /> : null}
           <Text
             className={cn(
-              "font-mono text-sm tabular-nums",
+              "text-xs tabular-nums",
               selected
                 ? selectedThreadRowColors.mutedForegroundClassName
                 : snoozedRow
@@ -2013,7 +2007,7 @@ export function threadRowItemNode(
     }
     case "agents":
       return agents ? (
-        <View className="flex-row items-center">
+        <View className="flex-row items-center opacity-75">
           {agents.earlier?.map((provider) => (
             // Clipped, not covered: the next logo starts 6px in, and a clip holds on any row
             // background, including the hover one.
@@ -2101,10 +2095,21 @@ export function ThreadRowLines(props: {
     hasContent: (token) => itemNode(token) !== null,
   });
   // A line with no items still folds, so the error gets an empty one.
-  const lines =
+  const baseLines =
     errorLine && resolvedLines[errorLine] === null
       ? { ...resolvedLines, [errorLine]: [] }
       : resolvedLines;
+  // Fold a bottom row that only carries a lone provider icon up beside the timestamp so
+  // single-environment threads stay crisp and compact instead of leaving an empty second line.
+  const bottomVisible =
+    baseLines.bottom && errorLine !== "bottom" && titleLine === "top"
+      ? baseLines.bottom.filter((token) => token.id !== "spacer" && itemNode(token) !== null)
+      : null;
+  const foldedBottomAgent =
+    bottomVisible?.length === 1 && bottomVisible[0]?.id === "agents" && !content.agents?.nameLabel
+      ? bottomVisible[0]
+      : null;
+  const lines = foldedBottomAgent ? { ...baseLines, bottom: null } : baseLines;
   // A time that ends the top line sits in the trailing slot. Agents from a folded line join
   // after it, so the slot reads the layout, not the resolved line.
   const slotTime = layout.top.at(-1)?.id === "time" ? layout.top.at(-1) : undefined;
@@ -2120,7 +2125,7 @@ export function ThreadRowLines(props: {
       layout[titleLine].findIndex((token) => token.id === "title"),
     )
     .some((token) => token.id === "projectIcon" && content.project)
-    ? metrics.projectIconSize + 8
+    ? metrics.projectIconSize + 10
     : 0;
   const renderItems = (tokens: ReadonlyArray<SidebarRowToken>) =>
     tokens.map((token) => {
@@ -2149,7 +2154,10 @@ export function ThreadRowLines(props: {
         return (
           <View key={line}>
             <View
-              className={cn("flex-row gap-2", isTitleLine ? "items-start" : "mt-1 items-center")}
+              className={cn(
+                "flex-row",
+                isTitleLine ? "items-start gap-2.5" : "mt-1 items-center gap-2",
+              )}
               style={{
                 // A kept line holds one line of metadata even when it has nothing to show.
                 minHeight: isTitleLine ? metrics.titleLineHeight : metrics.metadataLineHeight,
@@ -2174,6 +2182,7 @@ export function ThreadRowLines(props: {
                   style={{ minHeight: metrics.titleLineHeight }}
                 >
                   {props.topTrailing}
+                  {foldedBottomAgent ? itemNode(foldedBottomAgent) : null}
                   {trailing}
                 </View>
               ) : null}

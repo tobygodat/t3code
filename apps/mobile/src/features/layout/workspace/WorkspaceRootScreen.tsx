@@ -1,6 +1,7 @@
 import { WorkspaceNoTabs } from "./WorkspaceNoTabs";
 import { isSharedSlotTab } from "./navigation-tab-order";
 import { SharedSlotTitle } from "./SharedSlotTitle";
+import { WorkspaceHostPill } from "./WorkspaceHostPill";
 import { WORKSPACE_TAB_LABELS, useEnabledNavigationTabs } from "./navigation-tabs";
 import { WorkspaceExtraTab } from "./WorkspaceExtraTab";
 import { WorkspaceSettingsList } from "../../settings/SettingsRouteScreen";
@@ -8,11 +9,12 @@ import { WorkspaceSectionToolbar } from "./WorkspaceSectionToolbar";
 import { useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import { use } from "react";
-import { View, useWindowDimensions } from "react-native";
+import { Platform, View, useWindowDimensions } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { CompactBrandTitle } from "../../../components/CompactBrandTitle";
+import { AppText as Text } from "../../../components/ui/AppText";
+import { useAndroidControlSizing } from "../../../components/ui/useAndroidControlSizing";
 import { HeaderItemsWidthContext } from "../../../native/header-items-width";
 import { NativeStackScreenOptions } from "../../../native/StackHeader";
 import {
@@ -59,6 +61,7 @@ function WorkspaceRootTitle(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
+  const { scale } = useAndroidControlSizing();
   const { settingsOpen } = useWorkspaceTabControls()!;
   const selectedTab = useWorkspaceTabsSelector((state) => state.selectedTab)!;
   const maxWidth = Math.max(0, props.columnWidth - (use(HeaderItemsWidthContext) ?? 160));
@@ -69,16 +72,24 @@ function WorkspaceRootTitle(props: {
       ? m(TAB_TITLES[selectedTab])
       : gt("Navigation", { $context: "screen title when every navigation tab is hidden" });
   return (
-    <View style={{ width: maxWidth, minHeight: 32, justifyContent: "center" }}>
+    <View style={{ width: maxWidth, minHeight: 36, justifyContent: "center" }}>
       <WorkspaceConnectionTitle
         brand={
-          !settingsOpen && isSharedSlotTab(selectedTab) ? (
+          !settingsOpen && selectedTab === "threads" ? (
+            <WorkspaceHostPill maxWidth={maxWidth} onOpenEnvironments={props.onOpenEnvironments} />
+          ) : !settingsOpen && isSharedSlotTab(selectedTab) ? (
             <SharedSlotTitle tab={selectedTab} />
           ) : (
-            <CompactBrandTitle
-              accessibilityLabel={gt("{product}, {title}", { product: "T3 Code", title: tabTitle })}
-              fit
-            />
+            <Text
+              allowFontScaling={Platform.OS === "ios"}
+              maxFontSizeMultiplier={1.4}
+              numberOfLines={1}
+              accessibilityRole="header"
+              className="font-t3-semibold text-foreground"
+              style={{ fontSize: 20 * scale, letterSpacing: -0.4 * scale }}
+            >
+              {tabTitle}
+            </Text>
           )
         }
         maxWidth={maxWidth}

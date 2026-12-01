@@ -3,20 +3,33 @@ import { StackActions, useNavigation, type StaticScreenProps } from "@react-navi
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   presentPendingBackgroundWork,
+  threadRuntimeHasInterruptibleRun,
   type PendingBackgroundWorkItem,
 } from "@t3tools/client-runtime/state/thread-execution";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  type EnvironmentId,
+  type ThreadId,
+} from "@t3tools/contracts";
 import * as Haptics from "expo-haptics";
 import { msg, T, useGT, useMessages } from "gt-react-native";
+import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
+import { Button } from "../../components/ui/Button";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { useLinkedThreadReach } from "../../state/linkedThread";
-import { environmentThreadDetails, environmentThreadShells } from "../../state/threads";
+import { useEnvironmentScope } from "../../state/session";
+import {
+  environmentThreadDetails,
+  environmentThreadShells,
+  threadEnvironment,
+} from "../../state/threads";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { subagentThreadTarget, type SubagentThreadTarget } from "./threadAgentsPresentation";
 import { useOpenLinkedThreadRead } from "./useOpenLinkedThread";
 
@@ -39,9 +52,26 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
   const threadRef = scopeThreadRef(target.environmentId, target.threadId);
   const thread = useAtomValue(environmentThreadShells.threadShellAtom(threadRef));
   const detail = useAtomValue(environmentThreadDetails.threadAtom(threadRef));
+  const canOperateThread = useEnvironmentScope(target.environmentId, AuthOrchestrationOperateScope);
+  const interruptTurn = useAtomCommand(threadEnvironment.interruptTurn, "thread interrupt");
+  const [stopping, setStopping] = useState(false);
+  const interruptibleRunId = threadRuntimeHasInterruptibleRun(thread?.runtime)
+    ? (thread?.runtime?.activeRunId ?? null)
+    : null;
   const pendingTasks = thread?.pendingBackgroundTasks ?? [];
   const turnItems = detail?.projection.turnItems ?? [];
   const presentation = presentPendingBackgroundWork(pendingTasks, m);
+  const handleStop = async () => {
+    if (!canOperateThread || interruptibleRunId === null || stopping) return;
+    setStopping(true);
+    void Haptics.selectionAsync();
+    await interruptTurn({
+      environmentId: target.environmentId,
+      input: { threadId: target.threadId, runId: interruptibleRunId },
+    }).finally(() => {
+      setStopping(false);
+    });
+  };
   const rows = (presentation?.items ?? []).map((item) => {
     const pending = pendingTasks.find((candidate) => candidate.taskId === item.taskId);
     const itemKey = pending?.nativeItemId ?? item.taskId;
@@ -82,21 +112,39 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
           <T>Nothing running in the background.</T>
         </Text>
       ) : (
-        rows.map((row) => {
-          const { item } = row;
-          const openTarget =
-            item.kind === "subagent"
-              ? subagentThreadTarget(row, target.environmentId, reach.ownConnection, reach.isLinked)
-              : null;
-          return (
-            <BackgroundWorkRow
-              key={item.taskId}
-              item={item}
-              openTarget={openTarget}
-              onOpen={openThread}
-            />
-          );
-        })
+        <>
+          {rows.map((row) => {
+            const { item } = row;
+            const openTarget =
+              item.kind === "subagent"
+                ? subagentThreadTarget(
+                    row,
+                    target.environmentId,
+                    reach.ownConnection,
+                    reach.isLinked,
+                  )
+                : null;
+            return (
+              <BackgroundWorkRow
+                key={item.taskId}
+                item={item}
+                openTarget={openTarget}
+                onOpen={openThread}
+              />
+            );
+          })}
+          {interruptibleRunId !== null ? (
+            <View className="pt-5">
+              <Button
+                label={stopping ? gt("Stopping...") : gt("Stop agent")}
+                tone="danger"
+                fullWidth
+                disabled={!canOperateThread || stopping}
+                onPress={() => void handleStop()}
+              />
+            </View>
+          ) : null}
+        </>
       )}
     </ScrollView>
   );

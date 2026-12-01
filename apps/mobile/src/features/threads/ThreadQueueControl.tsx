@@ -364,7 +364,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
                             ? "text-sm text-foreground-muted"
                             : "text-sm text-foreground"
                         }
-                        numberOfLines={1}
+                        numberOfLines={3}
                       >
                         {context?.guest === undefined ? null : (
                           <Text className="font-t3-medium text-adaptive-fuchsia-600-300">
@@ -448,11 +448,6 @@ function QueueRowSwipeable(props: {
       failOffsetY={[-12, 12]}
       containerStyle={{ backgroundColor: props.background, flex: 1 }}
       childrenContainerStyle={{ backgroundColor: props.background }}
-      onSwipeableOpen={(direction) => {
-        if (direction !== "right") return;
-        swipeableRef.current?.close();
-        props.onRemove();
-      }}
       renderRightActions={() => (
         <Pressable
           accessibilityRole="button"

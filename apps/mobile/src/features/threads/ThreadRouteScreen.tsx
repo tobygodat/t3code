@@ -1332,6 +1332,7 @@ function ThreadRouteContent(
         activePendingApprovals={requests.activePendingApprovals}
         respondingApprovalId={requests.respondingApprovalId}
         activePendingUserInput={requests.activePendingUserInput}
+        activePendingUserInputCount={requests.activePendingUserInputCount}
         activePendingUserInputDrafts={requests.activePendingUserInputDrafts}
         activePendingUserInputAnswers={requests.activePendingUserInputAnswers}
         respondingUserInputId={requests.respondingUserInputId}
@@ -1369,6 +1370,8 @@ function ThreadRouteContent(
         onStopThread={awaitingBootstrapTurn ? handleCancelWorktreeSetup : handleStopThread}
         onResumeQueue={composer.canResume ? handleResumeQueue : null}
         onSendMessage={composer.onSendMessage}
+        onImplementPlan={composer.onImplementPlan}
+        onUpdateThreadInteractionMode={composer.onUpdateInteractionMode}
         offersSideChat={composer.sideChatUnavailableReason === null}
         onSendCommand={composer.onSendCommand}
         onReconnectEnvironment={handleReconnectEnvironment}

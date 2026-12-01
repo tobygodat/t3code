@@ -296,7 +296,7 @@ export function ComposerEditor({
         }}
       />
       {importing ? (
-        <Text className="py-2 text-xs text-foreground-muted">
+        <Text className="px-4 py-1.5 text-xs text-foreground-muted">
           <T>Copying context…</T>
         </Text>
       ) : null}

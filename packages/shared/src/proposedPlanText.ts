@@ -1,6 +1,12 @@
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 
+export const PLAN_IMPLEMENTATION_PROMPT_PREFIX = "PLEASE IMPLEMENT THIS PLAN:\n";
+
+export function buildPlanImplementationPrompt(planMarkdown: string): string {
+  return `${PLAN_IMPLEMENTATION_PROMPT_PREFIX}${planMarkdown.trim()}`;
+}
+
 const planParser = unified().use(remarkParse).freeze();
 
 function headingText(line: string): string | null {

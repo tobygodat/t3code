@@ -44,6 +44,8 @@ export interface PendingUserInputCardProps {
   readonly workspaceRoot: string | null;
   readonly canOperateThread: boolean;
   readonly pendingUserInput: PendingUserInput;
+  readonly pendingCount?: number;
+  readonly renderInFlow?: boolean;
   readonly maxHeight: DerivedValue<number>;
   readonly collapsed: boolean;
   readonly onToggleCollapsed: () => void;
@@ -124,6 +126,8 @@ function QuestionText(props: {
 export function PendingUserInputCard(props: PendingUserInputCardProps) {
   const gt = useGT();
   const questionCount = props.pendingUserInput.questions.length;
+  const pendingCount = props.pendingCount ?? 1;
+  const renderInFlow = props.renderInFlow === true;
   const canRespond = props.pendingUserInput.responseCapability !== "not_resumable";
   const isResponding = props.respondingUserInputId === props.pendingUserInput.requestId;
   const responseDisabled = !canRespond || isResponding;
@@ -203,6 +207,13 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
         <Text className="font-t3-bold text-2xs uppercase tracking-[1.1px] text-foreground-secondary">
           <T>User input needed</T>
         </Text>
+        {pendingCount > 1 ? (
+          <Text className="font-sans text-xs text-foreground-muted">
+            <T>
+              1 of <Var>{pendingCount}</Var>
+            </T>
+          </Text>
+        ) : null}
         <Text className="font-sans text-xs text-foreground-muted">
           <T>
             <Plural
@@ -248,9 +259,18 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           className="flex-1 flex-row items-start gap-2"
         >
           <View className="flex-1 gap-2.5">
-            <Text className="font-t3-bold text-2xs uppercase tracking-[1.1px] text-foreground-secondary">
-              <T>User input needed</T>
-            </Text>
+            <View className="flex-row items-center gap-2">
+              <Text className="font-t3-bold text-2xs uppercase tracking-[1.1px] text-foreground-secondary">
+                <T>User input needed</T>
+              </Text>
+              {pendingCount > 1 ? (
+                <Text className="font-sans text-xs text-foreground-muted">
+                  <T>
+                    1 of <Var>{pendingCount}</Var>
+                  </T>
+                </Text>
+              ) : null}
+            </View>
             <Text className="font-t3-bold text-lg text-foreground">
               <T>Fill in the pending answers</T>
             </Text>
@@ -390,7 +410,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
         <Button
           label={gt("Dismiss without answering")}
           tone="text"
-          disabled={isResponding}
+          disabled={!props.canOperateThread || isResponding}
           onPress={() => void props.onDismiss()}
         />
       ) : null}
@@ -404,17 +424,23 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
   return (
     <Animated.View
       className="relative"
-      style={Platform.OS === "android" ? androidBoundsStyle : undefined}
+      style={!renderInFlow && Platform.OS === "android" ? androidBoundsStyle : undefined}
       onLayout={props.onLayout}
     >
-      {bar}
-      <Animated.View
-        pointerEvents={props.collapsed ? "none" : "box-none"}
-        className="absolute inset-x-0 bottom-0 justify-end overflow-hidden"
-        style={overlayHeightStyle}
-      >
-        {card}
-      </Animated.View>
+      {renderInFlow && !props.collapsed ? null : bar}
+      {renderInFlow ? (
+        props.collapsed ? null : (
+          card
+        )
+      ) : (
+        <Animated.View
+          pointerEvents={props.collapsed ? "none" : "box-none"}
+          className="absolute inset-x-0 bottom-0 justify-end overflow-hidden"
+          style={overlayHeightStyle}
+        >
+          {card}
+        </Animated.View>
+      )}
     </Animated.View>
   );
 }
