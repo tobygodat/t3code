@@ -13,6 +13,7 @@ import {
 import { ConnectEnvironmentScreen } from "../features/connection/ConnectEnvironmentScreen";
 import { EnvironmentsScreen } from "../features/connection/EnvironmentsScreen";
 import { SettingsScreen } from "../features/settings/SettingsScreen";
+import { ThreadListScreen } from "../features/threads/ThreadListScreen";
 import { AppText } from "../theme/AppText";
 import { useTheme } from "../theme/ThemeProvider";
 
@@ -77,7 +78,15 @@ function TabStack(props: { readonly tab: RootTab }) {
   return (
     <Stack.Navigator>
       <Stack.Screen name={props.tab} options={{ title: t(TAB_LABELS[props.tab]), headerTintColor }}>
-        {() => (props.tab === "settings" ? <SettingsScreen /> : <TabRootScreen tab={props.tab} />)}
+        {() =>
+          props.tab === "settings" ? (
+            <SettingsScreen />
+          ) : props.tab === "threads" ? (
+            <ThreadListScreen />
+          ) : (
+            <TabRootScreen tab={props.tab} />
+          )
+        }
       </Stack.Screen>
       {props.tab === "settings" ? (
         <>
