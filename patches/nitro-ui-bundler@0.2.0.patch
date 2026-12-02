@@ -1,13 +1,13 @@
 diff --git a/src/appResolve.ts b/src/appResolve.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..7c2c9567c31c8f413ecb42eda343d0d28810aeff
+index 0000000000000000000000000000000000000000..c9fd2e3687c3f86703a55a9ce07f5154b19410f6
 --- /dev/null
 +++ b/src/appResolve.ts
-@@ -0,0 +1,44 @@
+@@ -0,0 +1,64 @@
 +import { existsSync, readFileSync } from 'node:fs'
 +import { createRequire } from 'node:module'
 +import { dirname, join, resolve } from 'node:path'
-+import type { InputOptions } from 'rolldown'
++import type { InputOptions, Plugin } from 'rolldown'
 +import type { BundlePlatform } from './inlinePlatform'
 +
 +const sourceExtensions = ['.tsx', '.ts', '.jsx', '.js', '.mjs', '.cjs', '.json']
@@ -48,15 +48,35 @@ index 0000000000000000000000000000000000000000..7c2c9567c31c8f413ecb42eda343d0d2
 +    Object.entries(env).flatMap(([name, value]) => (value === undefined ? [] : [[`process.env.${name}`, JSON.stringify(value)]])),
 +  )
 +}
++
++// Swaps whole source files named in the app's `source-overrides.json` (paths relative to the app),
++// for shared sources whose platform variant the app replaces.
++export function sourceOverrides(entry: string): Plugin[] {
++  const root = dirname(dirname(resolve(entry)))
++  const file = join(root, 'source-overrides.json')
++  if (!existsSync(file)) return []
++  const overrides: Record<string, string> = JSON.parse(readFileSync(file, 'utf8'))
++  const targets = new Map(Object.entries(overrides).map(([from, to]) => [resolve(root, from), resolve(root, to)]))
++  return [
++    {
++      name: 'app-source-overrides',
++      async resolveId(source, importer, options) {
++        if (importer === undefined || !source.startsWith('.')) return null
++        const resolved = await this.resolve(source, importer, { ...options, skipSelf: true })
++        return (resolved && targets.get(resolved.id)) ?? null
++      },
++    },
++  ]
++}
 diff --git a/src/buildOptions.ts b/src/buildOptions.ts
-index 4c7090596b7ac9e6f7d56b2109be65dc8a524ad1..67ea654f2b40029cf158e298b5a97fb48de1a3b3 100644
+index 4c7090596b7ac9e6f7d56b2109be65dc8a524ad1..32b059e2559f20c0c21cc1929321dbc351207a50 100644
 --- a/src/buildOptions.ts
 +++ b/src/buildOptions.ts
 @@ -5,24 +5,32 @@ import { nativeAssets } from './nativeAssets'
  import { optimizeNitroReexports } from './optimizeNitroReexports'
  import { reactCompiler } from './reactCompiler'
  import { removeRuntimeImports } from './removeRuntimeImports'
-+import { appDefine, appResolve } from './appResolve'
++import { appDefine, appResolve, sourceOverrides } from './appResolve'
  
  export function buildOptions(entry: string, options: BundleOptions): RolldownOptions {
    const mode = options.mode ?? 'development'
@@ -66,7 +86,8 @@ index 4c7090596b7ac9e6f7d56b2109be65dc8a524ad1..67ea654f2b40029cf158e298b5a97fb4
 +  const { tsconfig, alias, extensions } = appResolve(entry, options.platform)
    return {
      input: entry,
-     plugins: [...compiler, ...plugins, removeRuntimeImports()],
+-    plugins: [...compiler, ...plugins, removeRuntimeImports()],
++    plugins: [...sourceOverrides(entry), ...compiler, ...plugins, removeRuntimeImports()],
      platform: 'neutral',
 +    tsconfig,
      resolve: {
@@ -86,20 +107,23 @@ index 4c7090596b7ac9e6f7d56b2109be65dc8a524ad1..67ea654f2b40029cf158e298b5a97fb4
      },
      onLog(level, log, handler) {
 diff --git a/src/dev.ts b/src/dev.ts
-index 7628312c03e7dc44cde53bda8f23678b2960ab02..303099db8ce21017e955781f32c882bc0d609a64 100644
+index 7628312c03e7dc44cde53bda8f23678b2960ab02..aa79d13a07423f0d9ac6bf87cebe8367960cb894 100644
 --- a/src/dev.ts
 +++ b/src/dev.ts
 @@ -4,6 +4,7 @@ import { dev, type DevEngine } from 'rolldown/experimental'
  import launchEditor from 'launch-editor'
  import { bundleDevClient } from './bundle'
  import { inlinePlatform, type BundlePlatform } from './inlinePlatform'
-+import { appDefine, appResolve } from './appResolve'
++import { appDefine, appResolve, sourceOverrides } from './appResolve'
  import { nativeAssets, type DevServerAssets } from './nativeAssets'
  import { optimizeNitroReexports } from './optimizeNitroReexports'
  import { reactCompiler } from './reactCompiler'
-@@ -67,14 +68,18 @@ const startEngine = async (platform: BundlePlatform, bundle: BundleState) => {
+@@ -65,16 +66,20 @@ const startEngine = async (platform: BundlePlatform, bundle: BundleState) => {
+   const engine = await dev({
+     input: entry,
      // The React Compiler runs before refreshPlugin, so Fast Refresh registers the compiled components.
-     plugins: [clientRuntime, inlinePlatform(platform), nativeAssets(entry, { devServer: assets }), optimizeNitroReexports(), ...compiler, refreshPlugin],
+-    plugins: [clientRuntime, inlinePlatform(platform), nativeAssets(entry, { devServer: assets }), optimizeNitroReexports(), ...compiler, refreshPlugin],
++    plugins: [...sourceOverrides(entry), clientRuntime, inlinePlatform(platform), nativeAssets(entry, { devServer: assets }), optimizeNitroReexports(), ...compiler, refreshPlugin],
      platform: 'neutral',
 +    tsconfig: appResolve(entry, platform).tsconfig,
      resolve: {

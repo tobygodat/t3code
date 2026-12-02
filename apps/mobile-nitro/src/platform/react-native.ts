@@ -2,7 +2,7 @@ import type { AppStateStatus } from "app-device";
 import { Platform as NitroPlatform } from "nitro-ui-core";
 import { View as NitroView } from "nitro-ui-renderer";
 import { createElement, type ReactNode } from "react";
-import { device, secureStore } from "./host";
+import { device, dialog, secureStore } from "./host";
 
 export type { AppStateStatus };
 export type TurboModule = object;
@@ -46,6 +46,73 @@ export const TurboModuleRegistry = {
     if (module === undefined)
       throw new Error(`NitroUI has no stand-in for the native module ${name}.`);
     return module as T;
+  },
+};
+
+export interface AlertButton {
+  readonly text?: string;
+  readonly onPress?: (value?: string) => void;
+  readonly style?: "default" | "cancel" | "destructive";
+}
+
+export interface AlertOptions {
+  readonly cancelable?: boolean;
+  readonly onDismiss?: () => void;
+}
+
+type AlertType = "default" | "plain-text" | "secure-text" | "login-password";
+
+function presentAlert(
+  title: string,
+  message: string | undefined,
+  buttons: ReadonlyArray<AlertButton>,
+  textField: { readonly initialValue?: string; readonly secure: boolean } | undefined,
+  options: AlertOptions | undefined,
+) {
+  const shown = buttons.length > 0 ? buttons : [{ text: "OK" }];
+  dialog
+    .show(
+      title,
+      message,
+      shown.map((button) => ({ text: button.text ?? "", style: button.style ?? "default" })),
+      textField,
+    )
+    .then(
+      ({ buttonIndex, text }) => {
+        const button = shown[buttonIndex];
+        if (button === undefined) options?.onDismiss?.();
+        else button.onPress?.(text);
+      },
+      (error: unknown) => console.error(error),
+    );
+}
+
+export const Alert = {
+  alert: (
+    title: string,
+    message?: string,
+    buttons: ReadonlyArray<AlertButton> = [],
+    options?: AlertOptions,
+  ) => presentAlert(title, message, buttons, undefined, options),
+  prompt: (
+    title: string,
+    message?: string,
+    callbackOrButtons?: ((text: string) => void) | ReadonlyArray<AlertButton>,
+    type: AlertType = "plain-text",
+    defaultValue?: string,
+  ) => {
+    const buttons =
+      typeof callbackOrButtons === "function"
+        ? [
+            { text: "Cancel", style: "cancel" as const },
+            { text: "OK", onPress: (value?: string) => callbackOrButtons(value ?? "") },
+          ]
+        : (callbackOrButtons ?? []);
+    const textField =
+      type === "default"
+        ? undefined
+        : { initialValue: defaultValue, secure: type === "secure-text" };
+    presentAlert(title, message, buttons, textField, undefined);
   },
 };
 

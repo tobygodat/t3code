@@ -1,4 +1,4 @@
-import { msg, useMessages } from "gt-react-native";
+import { msg, useGT, useMessages } from "gt-react-native";
 import { Platform } from "nitro-ui-core";
 import {
   createBottomTabNavigator,
@@ -10,6 +10,9 @@ import {
   NAVIGATION_TAB_LABELS,
   NAVIGATION_TAB_ORDER,
 } from "../../../mobile/src/features/layout/workspace/navigation-tab-order";
+import { ConnectEnvironmentScreen } from "../features/connection/ConnectEnvironmentScreen";
+import { EnvironmentsScreen } from "../features/connection/EnvironmentsScreen";
+import { SettingsScreen } from "../features/settings/SettingsScreen";
 import { AppText } from "../theme/AppText";
 import { useTheme } from "../theme/ThemeProvider";
 
@@ -67,19 +70,29 @@ function TabRootScreen(props: { readonly tab: RootTab }) {
 
 function TabStack(props: { readonly tab: RootTab }) {
   const t = useMessages();
+  const gt = useGT();
   const { colors } = useTheme();
   const Stack = stacks[props.tab];
+  const headerTintColor = colors["--color-header-foreground"];
   return (
     <Stack.Navigator>
-      <Stack.Screen
-        name={props.tab}
-        options={{
-          title: t(TAB_LABELS[props.tab]),
-          headerTintColor: colors["--color-header-foreground"],
-        }}
-      >
-        {() => <TabRootScreen tab={props.tab} />}
+      <Stack.Screen name={props.tab} options={{ title: t(TAB_LABELS[props.tab]), headerTintColor }}>
+        {() => (props.tab === "settings" ? <SettingsScreen /> : <TabRootScreen tab={props.tab} />)}
       </Stack.Screen>
+      {props.tab === "settings" ? (
+        <>
+          <Stack.Screen
+            name="Environments"
+            component={EnvironmentsScreen}
+            options={{ title: gt("Environments"), headerTintColor }}
+          />
+          <Stack.Screen
+            name="ConnectEnvironment"
+            component={ConnectEnvironmentScreen}
+            options={{ title: gt("Add environment"), headerTintColor }}
+          />
+        </>
+      ) : null}
     </Stack.Navigator>
   );
 }

@@ -12,9 +12,12 @@
   },
   "dependencies": {
     "@effect/atom-react": "catalog:",
+    "@react-navigation/core": "7.24.0",
+    "@t3tools/contracts": "workspace:*",
     "app-crypto": "workspace:*",
     "app-database": "workspace:*",
     "app-device": "workspace:*",
+    "app-dialog": "workspace:*",
     "app-filesystem": "workspace:*",
     "app-securestore": "workspace:*",
     "effect": "catalog:",

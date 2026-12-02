@@ -3,6 +3,7 @@
 T3 Code's mobile client rebuilt on NitroUI. It replaces `apps/mobile` once it reaches parity; until then `apps/mobile` stays untouched so upstream syncs merge cleanly.
 
 - Reuse `apps/mobile/src` logic (state, lib, connection) by importing it directly. Its React Native and Expo imports resolve to NitroUI implementations in `src/platform/` through `paths` in `tsconfig.json`. The bundler patch (`patches/nitro-ui-bundler@0.2.0.patch`) turns those paths into aliases for every module, packages included, and prefers `.ios`/`.android`/`.native` files, so typecheck and bundle agree. Rewrite only the view layer here.
+- When a shared source has a platform variant built on React Native (such as `Dialog.android.tsx`), `source-overrides.json` swaps that file for another in the bundle. Typecheck doesn't see platform variants, so it needs no override.
 - Build-time config (relay URL, Clerk keys, `EXPO_PUBLIC_*` flags) comes from the repo's `.env` files. `public-env.ts` picks the names, and the bundler patch inlines them as `process.env.<NAME>`, so rebuild or restart the dev server after changing them.
 - Dependencies install with the monorepo's pnpm (`vp i`); `Modules/*` is listed in `pnpm-workspace.yaml`. The NitroUI CLI itself needs Bun: run `bun run prepare:native` after changing a module spec, and `bun run nitro-ui bundle --platform ios --asset-catalog <dir> --output <file>` to check that the JS bundles without a device.
 

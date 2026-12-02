@@ -35,7 +35,8 @@
       "expo-network": ["./src/platform/expo-network.ts"],
       "expo-secure-store": ["./src/platform/expo-secure-store.ts"],
       "expo-sqlite": ["./src/platform/expo-sqlite.ts"],
-      "react-native": ["./src/platform/react-native.ts"]
+      "react-native": ["./src/platform/react-native.ts"],
+      "@react-navigation/native": ["./src/platform/react-navigation-native.ts"]
     }
   },
   "include": ["src", "public-env.ts"]

@@ -1,0 +1,12 @@
+{
+  "environment": "bare",
+  "cxxNamespace": ["app", "dialog"],
+  "apple": {
+    "moduleName": "Dialog"
+  },
+  "android": {
+    "namespace": ["app", "dialog"],
+    "cxxLibName": "Dialog"
+  },
+  "ignorePaths": ["**/node_modules", "**/.build", "**/.swiftpm"]
+}
