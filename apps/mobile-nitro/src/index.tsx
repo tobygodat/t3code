@@ -1,3 +1,4 @@
+import "./platform/structured-clone";
 // Before anything that loads GT, which captures Hermes's Intl constructors.
 import "../../mobile/src/i18n/intl-polyfills";
 import "./platform/websocket";
