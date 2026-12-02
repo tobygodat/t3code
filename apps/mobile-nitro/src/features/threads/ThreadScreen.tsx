@@ -136,12 +136,15 @@ export function ThreadScreen() {
     dataSource.replaceData(rows.map(toListItem), false);
   }, [dataSource, rows]);
 
-  // Opens at the newest row once; later rows don't pull a reader back down. A sent message
-  // moves to the top so the reply streams in below it.
+  // Opens at the newest row; later rows don't pull a reader back down. The cached projection
+  // can trail the server, so the opening anchor follows the newest row until the thread is live.
+  // A sent message moves to the top so the reply streams in below it.
   const [anchor, setAnchor] = useState<Anchor | null>(null);
+  const [followNewest, setFollowNewest] = useState(true);
   const last = rows.at(-1);
-  if (anchor === null && last !== undefined) {
-    setAnchor({ type: last.type, key: last.id, alignment: 1 });
+  if (followNewest && last !== undefined) {
+    if (anchor?.key !== last.id) setAnchor({ type: last.type, key: last.id, alignment: 1 });
+    else if (state.status === "live") setFollowNewest(false);
   }
   const deleted = state.status === "deleted";
   return (
@@ -172,7 +175,10 @@ export function ThreadScreen() {
           environmentId={environmentId}
           threadId={threadId}
           runtimeMode={projection.thread.runtimeMode}
-          onSend={(messageId) => setAnchor({ type: "message", key: messageId, alignment: 0 })}
+          onSend={(messageId) => {
+            setFollowNewest(false);
+            setAnchor({ type: "message", key: messageId, alignment: 0 });
+          }}
         />
       )}
     </View>
