@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { msg, useGT, useMessages } from "gt-react-native";
-import { createListDataSource, List, type ListItem } from "nitro-ui-renderer";
+import { createListDataSource, List, type ListItem, useSafeAreaInsets } from "nitro-ui-renderer";
 import { useEffect, useState } from "react";
 import {
   resolveThreadListV2RowStatus,
@@ -55,6 +55,7 @@ export function ThreadListScreen() {
   const gt = useGT();
   const t = useMessages();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const threads = useAtomValue(steadyNavigationThreadShellsAtom);
   const pendingTasks = usePendingNewTasks();
   const queuedThreadKeys = useQueuedThreadKeys();
@@ -110,6 +111,8 @@ export function ThreadListScreen() {
     <List
       dataSource={dataSource}
       estimatedItemSize={64}
+      // The native list ignores automatic insets, so rows would start under the navigation and tab bars.
+      contentPadding={insets}
       style={{ background: colors["--color-screen"] }}
       renderers={{
         "v2-thread": ({ item }) => {
@@ -118,11 +121,8 @@ export function ThreadListScreen() {
           return (
             <GroupedRow
               title={thread.title}
-              subtitle={
-                item.data.snoozeWakeLabelText ??
-                (status === undefined ? undefined : (t(status) ?? undefined))
-              }
-              trailing={item.data.timeLabel}
+              subtitle={t(item.data.snoozeWakeLabelText ?? status) ?? undefined}
+              trailing={t(item.data.timeLabel) ?? undefined}
             />
           );
         },
