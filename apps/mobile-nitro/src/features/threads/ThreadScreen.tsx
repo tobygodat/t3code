@@ -17,6 +17,7 @@ import {
 } from "../../../../mobile/src/lib/threadActivity";
 import { useEnvironmentThread } from "../../../../mobile/src/state/threads";
 import { AppText } from "../../theme/AppText";
+import { ThreadComposer } from "./ThreadComposer";
 import { useTheme } from "../../theme/ThemeProvider";
 
 type Row = Extract<
@@ -89,7 +90,9 @@ const RENDERERS = {
   ),
 };
 
-/** One thread's conversation. Markdown, work-log folding and the composer come later. */
+type Anchor = Pick<ListItem<RowTypes>, "type" | "key"> & { readonly alignment: number };
+
+/** One thread's conversation. Markdown and work-log folding come later. */
 export function ThreadScreen() {
   const gt = useGT();
   const t = useMessages();
@@ -98,10 +101,9 @@ export function ThreadScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const { params } = useRoute<RouteProp<Pick<ReactNavigation.RootParamList, "Thread">, "Thread">>();
-  const state = useEnvironmentThread(
-    EnvironmentId.make(params.environmentId),
-    ThreadId.make(params.threadId),
-  );
+  const environmentId = EnvironmentId.make(params.environmentId);
+  const threadId = ThreadId.make(params.threadId);
+  const state = useEnvironmentThread(environmentId, threadId);
   const projection = Option.getOrNull(state.data);
   const [feedCache] = useState(createThreadFeedCache);
   const rows =
@@ -134,34 +136,45 @@ export function ThreadScreen() {
     dataSource.replaceData(rows.map(toListItem), false);
   }, [dataSource, rows]);
 
-  // Opens at the newest row once; later rows don't pull a reader back down.
-  const [anchor, setAnchor] = useState<Pick<ListItem<RowTypes>, "type" | "key"> | null>(null);
+  // Opens at the newest row once; later rows don't pull a reader back down. A sent message
+  // moves to the top so the reply streams in below it.
+  const [anchor, setAnchor] = useState<Anchor | null>(null);
   const last = rows.at(-1);
-  if (anchor === null && last !== undefined) setAnchor({ type: last.type, key: last.id });
-  if (rows.length === 0) {
-    const message =
-      state.status === "deleted"
-        ? gt("This thread was deleted.")
-        : projection === null
-          ? gt("Opening thread…")
-          : gt("Nothing in this thread yet.");
-    return (
-      <View
-        style={{ background: colors["--color-screen"] }}
-        layout={{ flex: 1, justifyContent: "center", alignItems: "center", padding: 24 }}
-      >
-        <AppText tone="foreground-muted">{message}</AppText>
-      </View>
-    );
+  if (anchor === null && last !== undefined) {
+    setAnchor({ type: last.type, key: last.id, alignment: 1 });
   }
+  const deleted = state.status === "deleted";
   return (
-    <List
-      dataSource={dataSource}
-      estimatedItemSize={60}
-      contentPadding={{ ...insets, top: insets.top + 8, bottom: insets.bottom + 8 }}
-      {...(anchor === null ? {} : { anchorItem: { ...anchor, alignment: 1 } })}
-      style={{ background: colors["--color-screen"] }}
-      renderers={RENDERERS}
-    />
+    <View style={{ background: colors["--color-screen"] }} layout={{ flex: 1 }}>
+      {rows.length === 0 ? (
+        <View layout={{ flex: 1, justifyContent: "center", alignItems: "center", padding: 24 }}>
+          <AppText tone="foreground-muted">
+            {deleted
+              ? gt("This thread was deleted.")
+              : projection === null
+                ? gt("Opening thread…")
+                : gt("Nothing in this thread yet.")}
+          </AppText>
+        </View>
+      ) : (
+        <List
+          dataSource={dataSource}
+          estimatedItemSize={60}
+          // The composer sits below the list and keeps clear of the tab bar itself.
+          contentPadding={{ ...insets, top: insets.top + 8, bottom: 8 }}
+          {...(anchor === null ? {} : { anchorItem: anchor })}
+          layout={{ flex: 1 }}
+          renderers={RENDERERS}
+        />
+      )}
+      {projection === null || deleted ? null : (
+        <ThreadComposer
+          environmentId={environmentId}
+          threadId={threadId}
+          runtimeMode={projection.thread.runtimeMode}
+          onSend={(messageId) => setAnchor({ type: "message", key: messageId, alignment: 0 })}
+        />
+      )}
+    </View>
   );
 }
