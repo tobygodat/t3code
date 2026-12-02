@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { useNavigation } from "@react-navigation/core";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { createListDataSource, List, type ListItem, useSafeAreaInsets } from "nitro-ui-renderer";
 import { useEffect, useState } from "react";
@@ -15,7 +16,10 @@ import { useThreadListV2ShelfPreferences } from "../../../../mobile/src/features
 import { useThreadListV2 } from "../../../../mobile/src/features/threads/useThreadListV2";
 import { threadListEnvironmentsAtom } from "../../../../mobile/src/state/presentation";
 import { usePendingThreadOrder } from "../../../../mobile/src/state/thread-order";
-import { steadyNavigationThreadShellsAtom } from "../../../../mobile/src/state/threads";
+import {
+  startOpeningEnvironmentThread,
+  steadyNavigationThreadShellsAtom,
+} from "../../../../mobile/src/state/threads";
 import { usePendingNewTasks } from "../../../../mobile/src/state/use-pending-new-tasks";
 import { useQueuedThreadKeys } from "../../../../mobile/src/state/use-thread-outbox";
 import { useTheme } from "../../theme/ThemeProvider";
@@ -56,6 +60,7 @@ export function ThreadListScreen() {
   const t = useMessages();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation();
   const threads = useAtomValue(steadyNavigationThreadShellsAtom);
   const pendingTasks = usePendingNewTasks();
   const queuedThreadKeys = useQueuedThreadKeys();
@@ -123,6 +128,13 @@ export function ThreadListScreen() {
               title={thread.title}
               subtitle={t(item.data.snoozeWakeLabelText ?? status) ?? undefined}
               trailing={t(item.data.timeLabel) ?? undefined}
+              onPress={() => {
+                startOpeningEnvironmentThread(thread.environmentId, thread.id);
+                navigation.navigate("Thread", {
+                  environmentId: thread.environmentId,
+                  threadId: thread.id,
+                });
+              }}
             />
           );
         },

@@ -14,6 +14,7 @@ import { ConnectEnvironmentScreen } from "../features/connection/ConnectEnvironm
 import { EnvironmentsScreen } from "../features/connection/EnvironmentsScreen";
 import { SettingsScreen } from "../features/settings/SettingsScreen";
 import { ThreadListScreen } from "../features/threads/ThreadListScreen";
+import { ThreadScreen } from "../features/threads/ThreadScreen";
 import { AppText } from "../theme/AppText";
 import { useTheme } from "../theme/ThemeProvider";
 
@@ -101,6 +102,12 @@ function TabStack(props: { readonly tab: RootTab }) {
             options={{ title: gt("Add environment"), headerTintColor }}
           />
         </>
+      ) : props.tab === "threads" ? (
+        <Stack.Screen
+          name="Thread"
+          component={ThreadScreen}
+          options={{ title: "", headerTintColor }}
+        />
       ) : null}
     </Stack.Navigator>
   );
