@@ -1,7 +1,7 @@
 import { useNavigation } from "@react-navigation/core";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { msg, useGT, useMessages } from "gt-react-native";
-import { ScrollView, View } from "nitro-ui-renderer";
+import { ScrollView, ScrollViewContent } from "nitro-ui-renderer";
 import * as Dialog from "../../../../mobile/src/components/ui/Dialog";
 import { environmentStatusText } from "../../../../mobile/src/features/connection/environmentStatusText";
 import type { MessageResolver } from "../../../../mobile/src/i18n/messages";
@@ -57,7 +57,7 @@ export function EnvironmentsScreen() {
       contentInsetAdjustmentBehavior="automatic"
       style={{ background: colors["--color-screen"] }}
     >
-      <View layout={{ padding: 16, gap: 24 }}>
+      <ScrollViewContent layout={{ padding: 16, gap: 24 }}>
         {connectedEnvironments.length === 0 ? (
           <AppText tone="foreground-secondary">
             {gt(
@@ -82,7 +82,7 @@ export function EnvironmentsScreen() {
             onPress={() => navigation.navigate("ConnectEnvironment")}
           />
         </GroupedSection>
-      </View>
+      </ScrollViewContent>
     </ScrollView>
   );
 }

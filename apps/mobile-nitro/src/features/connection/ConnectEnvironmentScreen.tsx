@@ -1,6 +1,6 @@
 import { useNavigation } from "@react-navigation/core";
 import { useGT } from "gt-react-native";
-import { ScrollView, TextInput, View } from "nitro-ui-renderer";
+import { ScrollView, ScrollViewContent, TextInput, View } from "nitro-ui-renderer";
 import { useState } from "react";
 import {
   buildPairingUrl,
@@ -65,7 +65,7 @@ export function ConnectEnvironmentScreen() {
       contentInsetAdjustmentBehavior="automatic"
       style={{ background: colors["--color-screen"] }}
     >
-      <View layout={{ padding: 16, gap: 20 }}>
+      <ScrollViewContent layout={{ padding: 16, gap: 20 }}>
         <Field
           label={gt("Address")}
           placeholder="192.168.1.100:3773"
@@ -98,7 +98,7 @@ export function ConnectEnvironmentScreen() {
             {...(submitting || host.trim().length === 0 ? {} : { onPress: () => void submit() })}
           />
         </GroupedSection>
-      </View>
+      </ScrollViewContent>
     </ScrollView>
   );
 }
