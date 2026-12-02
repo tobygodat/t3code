@@ -904,6 +904,9 @@ importers:
 
   apps/mobile-nitro:
     dependencies:
+      '@effect/atom-react':
+        specifier: 4.1.6
+        version: 4.1.6(effect@4.1.6(patch_hash=c13237f64561426c002130285a9832acc5bb6ab42fd81e020b306429757ddda1))(react@19.3.0)(scheduler@0.28.0)
       app-crypto:
         specifier: workspace:*
         version: link:Modules/Crypto
@@ -922,6 +925,9 @@ importers:
       effect:
         specifier: 4.1.6
         version: 4.1.6(patch_hash=c13237f64561426c002130285a9832acc5bb6ab42fd81e020b306429757ddda1)
+      gt-react-native:
+        specifier: 11.4.18
+        version: 11.4.18(patch_hash=9e9babb38642464db18e12d1a9f3531acda06056cfee82ee0261ba8bdc1aefaa)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(bufferutil@4.1.0)(supports-color@8.1.1)(utf-8-validate@6.0.6))(@types/react@19.3.0)(bufferutil@4.1.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.0.6))(react@19.3.0)
       nitro-networking:
         specifier: 0.2.0
         version: 0.2.0
@@ -931,6 +937,9 @@ importers:
       nitro-ui-core:
         specifier: 0.2.0
         version: 0.2.0
+      nitro-ui-navigation:
+        specifier: 0.2.0
+        version: 0.2.0(@types/react@19.3.0)
       nitro-ui-renderer:
         specifier: 0.2.0
         version: 0.2.0(@types/react@19.3.0)

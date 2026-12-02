@@ -53,7 +53,7 @@ export const StyleSheet = {
   create: <T>(styles: T) => styles,
 };
 
-export function View({ children }: { children?: ReactNode; style?: unknown }) {
+export function View({ children }: { children?: ReactNode; style?: unknown; className?: string }) {
   return createElement(NitroView, { layout: { flex: 1 } }, children);
 }
 

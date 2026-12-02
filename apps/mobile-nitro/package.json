@@ -11,15 +11,18 @@
     "typecheck": "effect-tsgo tsrs --noEmit"
   },
   "dependencies": {
+    "@effect/atom-react": "catalog:",
     "app-crypto": "workspace:*",
     "app-database": "workspace:*",
     "app-device": "workspace:*",
     "app-filesystem": "workspace:*",
     "app-securestore": "workspace:*",
     "effect": "catalog:",
+    "gt-react-native": "11.4.18",
     "nitro-networking": "0.2.0",
     "nitro-ui-cli": "0.2.0",
     "nitro-ui-core": "0.2.0",
+    "nitro-ui-navigation": "0.2.0",
     "nitro-ui-renderer": "0.2.0",
     "react": "catalog:"
   },
