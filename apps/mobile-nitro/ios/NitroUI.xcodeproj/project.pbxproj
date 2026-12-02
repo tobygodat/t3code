@@ -190,6 +190,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				"ENABLE_DEBUG_DYLIB[sdk=iphonesimulator*]" = NO;
 				"OTHER_LDFLAGS[sdk=iphonesimulator*]" = (
 					"$(inherited)",
 					"-Xlinker",
@@ -231,6 +232,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				"ENABLE_DEBUG_DYLIB[sdk=iphonesimulator*]" = NO;
 				"OTHER_LDFLAGS[sdk=iphonesimulator*]" = (
 					"$(inherited)",
 					"-Xlinker",
