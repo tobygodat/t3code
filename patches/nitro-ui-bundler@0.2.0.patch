@@ -107,7 +107,7 @@ index 4c7090596b7ac9e6f7d56b2109be65dc8a524ad1..32b059e2559f20c0c21cc1929321dbc3
      },
      onLog(level, log, handler) {
 diff --git a/src/dev.ts b/src/dev.ts
-index 7628312c03e7dc44cde53bda8f23678b2960ab02..aa79d13a07423f0d9ac6bf87cebe8367960cb894 100644
+index 7628312c03e7dc44cde53bda8f23678b2960ab02..66768f25ff7dbc06394a6f0588fecad6e47513ee 100644
 --- a/src/dev.ts
 +++ b/src/dev.ts
 @@ -4,6 +4,7 @@ import { dev, type DevEngine } from 'rolldown/experimental'
@@ -141,3 +141,14 @@ index 7628312c03e7dc44cde53bda8f23678b2960ab02..aa79d13a07423f0d9ac6bf87cebe8367
      preserveEntrySignatures: false,
      experimental: {
        devMode: {
+@@ -104,7 +109,9 @@ const startEngine = async (platform: BundlePlatform, bundle: BundleState) => {
+       const recovering = typeof bundle.code !== 'string'
+       const chunk = result.output[0]
+       if (chunk?.map == null) throw new Error('App bundle has no source map.')
+-      bundle.code = sourceMaps.add(chunk.code, chunk.map)
++      // A classic script turns every top-level `var` into a global property, so a bundled binding
++      // such as Effect's `WebSocket` tag would replace the real global. The prefix keeps line numbers.
++      bundle.code = sourceMaps.add(`(function () {${chunk.code}\n})();`, chunk.map)
+       // A failed first build needs a full bundle before HMR can work.
+       if (recovering === true) broadcast(bundle, fullReload)
+     },
