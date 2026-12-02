@@ -37,10 +37,10 @@ index 0000000000000000000000000000000000000000..ecd79a4df587a3db691268a5daf61f6c
 +  )
 +}
 diff --git a/src/buildOptions.ts b/src/buildOptions.ts
-index 4c7090596b7ac9e6f7d56b2109be65dc8a524ad1..caecec72e8233e972a78acf6c4700410911ff3c4 100644
+index 4c7090596b7ac9e6f7d56b2109be65dc8a524ad1..687f40b5215f3a7c9672156b0807720419a736e0 100644
 --- a/src/buildOptions.ts
 +++ b/src/buildOptions.ts
-@@ -5,18 +5,23 @@ import { nativeAssets } from './nativeAssets'
+@@ -5,24 +5,31 @@ import { nativeAssets } from './nativeAssets'
  import { optimizeNitroReexports } from './optimizeNitroReexports'
  import { reactCompiler } from './reactCompiler'
  import { removeRuntimeImports } from './removeRuntimeImports'
@@ -64,8 +64,16 @@ index 4c7090596b7ac9e6f7d56b2109be65dc8a524ad1..caecec72e8233e972a78acf6c4700410
      },
      transform: {
        // Selects React's development or production build.
+       define: {
+         __DEV__: mode === 'development' ? 'true' : 'false',
+         'process.env.NODE_ENV': JSON.stringify(mode),
++        // Hermes can't parse import.meta, and packages read build-time env from it.
++        'import.meta.env': '{}',
+       },
+     },
+     onLog(level, log, handler) {
 diff --git a/src/dev.ts b/src/dev.ts
-index 7628312c03e7dc44cde53bda8f23678b2960ab02..410d473b852c90f8b5b3201957df68d86236f024 100644
+index 7628312c03e7dc44cde53bda8f23678b2960ab02..76316523f33566d3844d1b6e5aed0f23090ab53c 100644
 --- a/src/dev.ts
 +++ b/src/dev.ts
 @@ -4,6 +4,7 @@ import { dev, type DevEngine } from 'rolldown/experimental'
@@ -76,7 +84,7 @@ index 7628312c03e7dc44cde53bda8f23678b2960ab02..410d473b852c90f8b5b3201957df68d8
  import { nativeAssets, type DevServerAssets } from './nativeAssets'
  import { optimizeNitroReexports } from './optimizeNitroReexports'
  import { reactCompiler } from './reactCompiler'
-@@ -67,8 +68,11 @@ const startEngine = async (platform: BundlePlatform, bundle: BundleState) => {
+@@ -67,14 +68,18 @@ const startEngine = async (platform: BundlePlatform, bundle: BundleState) => {
      // The React Compiler runs before refreshPlugin, so Fast Refresh registers the compiled components.
      plugins: [clientRuntime, inlinePlatform(platform), nativeAssets(entry, { devServer: assets }), optimizeNitroReexports(), ...compiler, refreshPlugin],
      platform: 'neutral',
@@ -88,3 +96,11 @@ index 7628312c03e7dc44cde53bda8f23678b2960ab02..410d473b852c90f8b5b3201957df68d8
      },
      onLog(level, log, handler) {
        // Rolldown would otherwise turn it into a missing global at runtime.
+       handler(log.code === 'UNRESOLVED_IMPORT' ? 'error' : level, log)
+     },
+-    transform: { define: { __DEV__: 'true', 'process.env.NODE_ENV': '"development"' } },
++    // Hermes can't parse import.meta, and packages read build-time env from it.
++    transform: { define: { __DEV__: 'true', 'process.env.NODE_ENV': '"development"', 'import.meta.env': '{}' } },
+     preserveEntrySignatures: false,
+     experimental: {
+       devMode: {
