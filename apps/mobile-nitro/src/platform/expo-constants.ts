@@ -18,7 +18,6 @@ interface ExpoConfig {
 
 const bundleId = "com.t3tools.t3code.nitro";
 
-// Relay and Clerk stay unset until bundle-time config exists; direct connections need neither.
 const expoConfig: ExpoConfig = {
   name: "T3 Code",
   scheme: "t3code",
@@ -27,10 +26,13 @@ const expoConfig: ExpoConfig = {
     ? { ios: { bundleIdentifier: bundleId } }
     : { android: { package: bundleId } }),
   extra: {
-    appVariant: "development",
+    appVariant: process.env.APP_VARIANT ?? "development",
     iosPersonalTeamBuild: false,
-    relay: { url: null },
-    clerk: { publishableKey: null, jwtTemplate: null },
+    relay: { url: process.env.T3CODE_RELAY_URL ?? null },
+    clerk: {
+      publishableKey: process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? null,
+      jwtTemplate: process.env.EXPO_PUBLIC_CLERK_JWT_TEMPLATE ?? null,
+    },
   },
 };
 

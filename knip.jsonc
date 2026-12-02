@@ -133,8 +133,9 @@
       ],
     },
     "apps/mobile-nitro": {
-      // tsconfig paths substitute these for Expo packages imported by shared apps/mobile sources.
-      "entry": ["src/index.tsx!", "src/platform/*.ts!"],
+      // tsconfig paths substitute these for Expo packages imported by shared apps/mobile sources;
+      // the bundler patch loads public-env.ts.
+      "entry": ["src/index.tsx!", "src/platform/*.ts!", "public-env.ts!"],
       // The extended NitroUI tsconfig selects the react-jsx runtime, which knip doesn't follow.
       "ignoreDependencies": ["react", "@types/react"],
     },

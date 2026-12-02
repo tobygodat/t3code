@@ -38,5 +38,5 @@
       "react-native": ["./src/platform/react-native.ts"]
     }
   },
-  "include": ["src"]
+  "include": ["src", "public-env.ts"]
 }

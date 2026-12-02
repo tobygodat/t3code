@@ -1,10 +1,11 @@
 diff --git a/src/appResolve.ts b/src/appResolve.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..ecd79a4df587a3db691268a5daf61f6c689f7e72
+index 0000000000000000000000000000000000000000..7c2c9567c31c8f413ecb42eda343d0d28810aeff
 --- /dev/null
 +++ b/src/appResolve.ts
-@@ -0,0 +1,32 @@
+@@ -0,0 +1,44 @@
 +import { existsSync, readFileSync } from 'node:fs'
++import { createRequire } from 'node:module'
 +import { dirname, join, resolve } from 'node:path'
 +import type { InputOptions } from 'rolldown'
 +import type { BundlePlatform } from './inlinePlatform'
@@ -36,15 +37,26 @@ index 0000000000000000000000000000000000000000..ecd79a4df587a3db691268a5daf61f6c
 +      .map(([specifier, [target]]) => [specifier, resolve(dirname(tsconfig), target!)]),
 +  )
 +}
++
++// Inlines the app's `public-env.ts` (next to its tsconfig) as `process.env.<NAME>` constants, the
++// way Expo inlines EXPO_PUBLIC_ variables, so shared sources read the same build-time config.
++export function appDefine(entry: string): Record<string, string> {
++  const file = join(dirname(dirname(resolve(entry))), 'public-env.ts')
++  if (!existsSync(file)) return {}
++  const env: Record<string, string | undefined> = createRequire(import.meta.url)(file).default
++  return Object.fromEntries(
++    Object.entries(env).flatMap(([name, value]) => (value === undefined ? [] : [[`process.env.${name}`, JSON.stringify(value)]])),
++  )
++}
 diff --git a/src/buildOptions.ts b/src/buildOptions.ts
-index 4c7090596b7ac9e6f7d56b2109be65dc8a524ad1..687f40b5215f3a7c9672156b0807720419a736e0 100644
+index 4c7090596b7ac9e6f7d56b2109be65dc8a524ad1..67ea654f2b40029cf158e298b5a97fb48de1a3b3 100644
 --- a/src/buildOptions.ts
 +++ b/src/buildOptions.ts
-@@ -5,24 +5,31 @@ import { nativeAssets } from './nativeAssets'
+@@ -5,24 +5,32 @@ import { nativeAssets } from './nativeAssets'
  import { optimizeNitroReexports } from './optimizeNitroReexports'
  import { reactCompiler } from './reactCompiler'
  import { removeRuntimeImports } from './removeRuntimeImports'
-+import { appResolve } from './appResolve'
++import { appDefine, appResolve } from './appResolve'
  
  export function buildOptions(entry: string, options: BundleOptions): RolldownOptions {
    const mode = options.mode ?? 'development'
@@ -69,18 +81,19 @@ index 4c7090596b7ac9e6f7d56b2109be65dc8a524ad1..687f40b5215f3a7c9672156b08077204
          'process.env.NODE_ENV': JSON.stringify(mode),
 +        // Hermes can't parse import.meta, and packages read build-time env from it.
 +        'import.meta.env': '{}',
++        ...appDefine(entry),
        },
      },
      onLog(level, log, handler) {
 diff --git a/src/dev.ts b/src/dev.ts
-index 7628312c03e7dc44cde53bda8f23678b2960ab02..76316523f33566d3844d1b6e5aed0f23090ab53c 100644
+index 7628312c03e7dc44cde53bda8f23678b2960ab02..303099db8ce21017e955781f32c882bc0d609a64 100644
 --- a/src/dev.ts
 +++ b/src/dev.ts
 @@ -4,6 +4,7 @@ import { dev, type DevEngine } from 'rolldown/experimental'
  import launchEditor from 'launch-editor'
  import { bundleDevClient } from './bundle'
  import { inlinePlatform, type BundlePlatform } from './inlinePlatform'
-+import { appResolve } from './appResolve'
++import { appDefine, appResolve } from './appResolve'
  import { nativeAssets, type DevServerAssets } from './nativeAssets'
  import { optimizeNitroReexports } from './optimizeNitroReexports'
  import { reactCompiler } from './reactCompiler'
@@ -100,7 +113,7 @@ index 7628312c03e7dc44cde53bda8f23678b2960ab02..76316523f33566d3844d1b6e5aed0f23
      },
 -    transform: { define: { __DEV__: 'true', 'process.env.NODE_ENV': '"development"' } },
 +    // Hermes can't parse import.meta, and packages read build-time env from it.
-+    transform: { define: { __DEV__: 'true', 'process.env.NODE_ENV': '"development"', 'import.meta.env': '{}' } },
++    transform: { define: { __DEV__: 'true', 'process.env.NODE_ENV': '"development"', 'import.meta.env': '{}', ...appDefine(entry) } },
      preserveEntrySignatures: false,
      experimental: {
        devMode: {
